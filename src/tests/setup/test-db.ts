@@ -12,6 +12,9 @@ interface DatabaseRow {
 }
 
 const TRUNCATED_TABLES = [
+  "notice_attachments",
+  "notices",
+  "notice_authorities",
   "audit_logs",
   "newsletter_logs",
   "post_chapters",

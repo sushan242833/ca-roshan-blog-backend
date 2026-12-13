@@ -10,12 +10,14 @@ import { categoryPaths } from "./paths/category.paths";
 import { healthPaths } from "./paths/health.paths";
 import { mediaPaths } from "./paths/media.paths";
 import { newsletterPaths } from "./paths/newsletter.paths";
+import { noticePaths } from "./paths/notice.paths";
 import { postPaths } from "./paths/post.paths";
 import { tagPaths } from "./paths/tag.paths";
 import { authSchemas } from "./schemas/auth.schema";
 import { categorySchemas } from "./schemas/category.schema";
 import { mediaSchemas } from "./schemas/media.schema";
 import { newsletterSchemas } from "./schemas/newsletter.schema";
+import { noticeSchemas } from "./schemas/notice.schema";
 import { postSchemas } from "./schemas/post.schema";
 import { tagSchemas } from "./schemas/tag.schema";
 
@@ -65,6 +67,11 @@ const swaggerDefinition: swaggerJSDoc.OAS3Definition = {
       description: "Media uploads and media library",
     },
     {
+      name: "Notices",
+      description:
+        "Official notices and circulars (behind FEATURE_FLAG_NOTICES)",
+    },
+    {
       name: "Newsletter",
       description: "Newsletter subscription workflows",
     },
@@ -82,6 +89,7 @@ const swaggerDefinition: swaggerJSDoc.OAS3Definition = {
     ...tagPaths,
     ...mediaPaths,
     ...newsletterPaths,
+    ...noticePaths,
   },
   components: {
     securitySchemes,
@@ -94,6 +102,7 @@ const swaggerDefinition: swaggerJSDoc.OAS3Definition = {
       ...tagSchemas,
       ...mediaSchemas,
       ...newsletterSchemas,
+      ...noticeSchemas,
     },
   },
 };

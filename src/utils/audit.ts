@@ -12,6 +12,9 @@ export type AuditAction =
   | "post.preview_token"
   | "post.featured_slots"
   | "media.delete"
+  | "notice.publish"
+  | "notice.pin"
+  | "notice.delete"
   | "subscribers.export";
 
 export type AuditOutcome = "success" | "failure";

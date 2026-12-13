@@ -56,6 +56,9 @@ export interface Env {
   NEWSLETTER_EMAIL_RATE_LIMIT_PER_SECOND: number;
   // Feature flags: "1"/"true" = on, "0"/unset = off (default off).
   FEATURE_FLAG_CONTACT_PAGE: boolean;
+  // Mounts the public and admin Notices APIs. Defaults on only under
+  // NODE_ENV=test, so the integration suite exercises the routes.
+  FEATURE_FLAG_NOTICES: boolean;
   // Only used at seed time (npm run db:seed-admin), never at runtime.
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD?: string;
@@ -250,6 +253,7 @@ const env: Env = {
     "2",
   ),
   FEATURE_FLAG_CONTACT_PAGE: getBooleanEnv("FEATURE_FLAG_CONTACT_PAGE", false),
+  FEATURE_FLAG_NOTICES: getBooleanEnv("FEATURE_FLAG_NOTICES", isTestEnvironment),
   ADMIN_EMAIL: getOptionalEnv("ADMIN_EMAIL"),
   ADMIN_PASSWORD: getOptionalEnv("ADMIN_PASSWORD"),
   ADMIN_NAME: getOptionalEnv("ADMIN_NAME"),

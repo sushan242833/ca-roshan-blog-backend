@@ -12,6 +12,9 @@ import {
   createCategory,
   createPost,
   createTag,
+  createTestAuthority,
+  createTestNotice,
+  kathmanduDate,
   loginAdmin,
 } from "../setup/test-helpers";
 
@@ -21,7 +24,8 @@ interface MutatingEndpoint {
   method: Method;
   /** Built per test run because most paths embed a freshly created id. */
   path: (ids: SeededIds) => string;
-  body?: Record<string, unknown>;
+  /** A function when the body embeds a seeded id. */
+  body?: Record<string, unknown> | ((ids: SeededIds) => Record<string, unknown>);
   /** Expected status for a valid admin token. */
   okStatus: number;
 }
@@ -30,6 +34,11 @@ interface SeededIds {
   postId: string;
   categoryId: string;
   tagId: string;
+  noticeId: string;
+  /** Used by the seeded notice, so deleting it would be a 409. */
+  authorityId: string;
+  /** Used by nothing, so it can be deleted. */
+  spareAuthorityId: string;
 }
 
 // Every state-changing endpoint the admin surface exposes. The point of the
@@ -127,18 +136,84 @@ const MUTATING_ENDPOINTS: MutatingEndpoint[] = [
     // what matters here is that it is not a 401.
     okStatus: 404,
   },
+  {
+    method: "post",
+    path: () => "/api/v1/admin/notices",
+    body: (ids) => ({
+      title: "Authz probe notice",
+      format: "TEXT",
+      content: "<p>body</p>",
+      authorityId: ids.authorityId,
+      releasedOn: kathmanduDate(-1),
+    }),
+    okStatus: 201,
+  },
+  {
+    method: "patch",
+    path: (ids) => `/api/v1/admin/notices/${ids.noticeId}`,
+    body: { title: "Renamed notice" },
+    okStatus: 200,
+  },
+  {
+    method: "post",
+    path: (ids) => `/api/v1/admin/notices/${ids.noticeId}/pin`,
+    okStatus: 200,
+  },
+  {
+    method: "delete",
+    path: (ids) => `/api/v1/admin/notices/${ids.noticeId}/pin`,
+    okStatus: 200,
+  },
+  {
+    method: "delete",
+    path: (ids) => `/api/v1/admin/notices/${ids.noticeId}`,
+    okStatus: 204,
+  },
+  {
+    method: "post",
+    path: () => "/api/v1/admin/notice-authorities",
+    body: { name: "Authz probe authority", shortName: "AUTHZ" },
+    okStatus: 201,
+  },
+  {
+    method: "patch",
+    path: (ids) => `/api/v1/admin/notice-authorities/${ids.authorityId}`,
+    body: { name: "Renamed authority" },
+    okStatus: 200,
+  },
+  {
+    method: "delete",
+    path: (ids) => `/api/v1/admin/notice-authorities/${ids.spareAuthorityId}`,
+    okStatus: 204,
+  },
 ];
 
 async function seed(adminId: string): Promise<SeededIds> {
   const post = await createPost({ adminId });
   const category = await createCategory();
   const tag = await createTag();
-  return { postId: post.id, categoryId: category.id, tagId: tag.id };
+  const authority = await createTestAuthority();
+  const spareAuthority = await createTestAuthority({ shortName: "SPARE" });
+  const notice = await createTestNotice({ authorityId: authority.id });
+  return {
+    postId: post.id,
+    categoryId: category.id,
+    tagId: tag.id,
+    noticeId: notice.id,
+    authorityId: authority.id,
+    spareAuthorityId: spareAuthority.id,
+  };
 }
 
-function send(method: Method, path: string, body?: Record<string, unknown>) {
+function send(
+  method: Method,
+  path: string,
+  body?: MutatingEndpoint["body"],
+  ids?: SeededIds,
+) {
   const request = createTestRequest()[method](path);
-  return body ? request.send(body) : request;
+  const resolved = typeof body === "function" && ids ? body(ids) : body;
+  return resolved && typeof resolved !== "function" ? request.send(resolved) : request;
 }
 
 describe("authorization matrix for mutating endpoints", () => {
@@ -159,6 +234,7 @@ describe("authorization matrix for mutating endpoints", () => {
         endpoint.method,
         endpoint.path(ids),
         endpoint.body,
+        ids,
       );
       assert.equal(
         response.status,
@@ -177,6 +253,7 @@ describe("authorization matrix for mutating endpoints", () => {
         endpoint.method,
         endpoint.path(ids),
         endpoint.body,
+        ids,
       ).set("Authorization", "Bearer not-a-real-token");
       assert.equal(
         response.status,
@@ -198,6 +275,7 @@ describe("authorization matrix for mutating endpoints", () => {
         endpoint.method,
         endpoint.path(ids),
         endpoint.body,
+        ids,
       ).set("Authorization", `Bearer ${forged}`);
       assert.equal(
         response.status,
@@ -221,6 +299,7 @@ describe("authorization matrix for mutating endpoints", () => {
         endpoint.method,
         endpoint.path(ids),
         endpoint.body,
+        ids,
       ).set("Authorization", `Bearer ${expired}`);
       assert.equal(
         response.status,
@@ -247,6 +326,7 @@ describe("authorization matrix for mutating endpoints", () => {
         endpoint.method,
         endpoint.path(ids),
         endpoint.body,
+        ids,
       ).set("Authorization", `Bearer ${refreshShaped}`);
       assert.equal(
         response.status,
@@ -269,6 +349,7 @@ describe("authorization matrix for mutating endpoints", () => {
         endpoint.method,
         endpoint.path(ids),
         endpoint.body,
+        ids,
       ).set("Authorization", `Bearer ${login.accessToken}`);
 
       assert.equal(
@@ -286,6 +367,9 @@ describe("authorization matrix for mutating endpoints", () => {
       "/api/v1/admin/subscribers/stats",
       "/api/v1/posts/admin/list",
       "/api/v1/admin/featured-posts",
+      "/api/v1/admin/notices",
+      "/api/v1/admin/notices/stats",
+      "/api/v1/admin/notices/00000000-0000-4000-8000-000000000000",
     ];
 
     for (const path of adminOnlyReads) {

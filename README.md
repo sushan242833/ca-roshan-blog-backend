@@ -68,8 +68,9 @@ Flags follow the `FEATURE_FLAG_*` convention: the string `"1"` (or `"true"`) tur
 | Flag | Default | Values | Effect |
 | --- | --- | --- | --- |
 | `FEATURE_FLAG_CONTACT_PAGE` | `0` (off) | `1`/`true` = on, `0`/unset = off | Mounts the `POST /api/v1/contact` endpoint. When off, the route is unmounted and returns 404 — no live endpoint emails the owner. |
+| `FEATURE_FLAG_NOTICES` | `0` (off; on under `NODE_ENV=test`) | `1`/`true` = on, `0`/unset = off | Mounts the Notices APIs: `/api/v1/notices`, `/api/v1/notice-authorities`, `/api/v1/admin/notices` and `/api/v1/admin/notice-authorities`. When off, every one of them is unmounted and returns 404. Run the migrations (036–038) before turning it on. |
 
-This flag has two halves:
+`FEATURE_FLAG_CONTACT_PAGE` has two halves (`FEATURE_FLAG_NOTICES` is backend-only for now):
 
 - **Backend (this repo) — runtime.** Read in `src/config/env.ts` and used to gate the route mount in `src/app.ts`. Flipping it requires only a **restart**.
 - **Frontend — build-time.** Inlined via `next.config.ts` and read through `src/config/features.ts`. Flipping it requires a **rebuild**.

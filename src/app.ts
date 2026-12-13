@@ -19,6 +19,12 @@ import adminSubscriberRoutes from "@routes/admin-subscriber.routes";
 import adminFeaturedRoutes from "@routes/admin-featured.routes";
 import mediaRoutes from "@modules/media/media.routes";
 import contactRoutes from "@routes/contact.routes";
+import noticeRoutes from "@modules/notices/notice.routes";
+import adminNoticeRoutes from "@modules/notices/admin-notice.routes";
+import {
+  adminNoticeAuthorityRoutes,
+  noticeAuthorityRoutes,
+} from "@modules/notices/notice-authority.routes";
 import errorMiddleware from "@middleware/error.middleware";
 import { EmptyRequestBody, EmptyRequestParams } from "@app-types/http.requests";
 import { setupSwagger } from "@config/swagger";
@@ -114,6 +120,9 @@ const searchLimiter = rateLimit({
 // registered above, so images are never rate limited.
 app.use("/api/v1", generalLimiter);
 app.use("/api/v1/posts", searchLimiter);
+if (env.FEATURE_FLAG_NOTICES) {
+  app.use("/api/v1/notices", searchLimiter);
+}
 app.use("/api/v1/auth/login", loginLimiter);
 
 const healthHandler = (
@@ -163,6 +172,14 @@ app.use("/api/v1/media", mediaRoutes);
 // an unmounted route 404s, so no live endpoint emails the owner while off.
 if (env.FEATURE_FLAG_CONTACT_PAGE) {
   app.use("/api/v1/contact", contactRoutes);
+}
+// Same gating approach: with the flag off every notice route is unmounted and
+// 404s, public and admin alike.
+if (env.FEATURE_FLAG_NOTICES) {
+  app.use("/api/v1/notices", noticeRoutes);
+  app.use("/api/v1/notice-authorities", noticeAuthorityRoutes);
+  app.use("/api/v1/admin/notices", adminNoticeRoutes);
+  app.use("/api/v1/admin/notice-authorities", adminNoticeAuthorityRoutes);
 }
 
 setupSwagger(app);
