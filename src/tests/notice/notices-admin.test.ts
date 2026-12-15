@@ -324,12 +324,15 @@ describe("admin notices API", () => {
 
     it("rejects a release date after the posted date", async () => {
       const context = await setup();
+      // Posted on cannot be backdated through the API, so the earlier posted
+      // date comes from a stored notice.
+      const notice = await createTestNotice({
+        authorityId: context.authorityId,
+        releasedOn: kathmanduDate(-10),
+        postedAt: new Date(Date.now() - 5 * 24 * HOUR),
+      });
       await expectFieldError(
-        post(context, {
-          ...textNotice(),
-          releasedOn: kathmanduDate(-1),
-          postedAt: new Date(Date.now() - 5 * 24 * HOUR).toISOString(),
-        }),
+        patch(context, notice.id, { releasedOn: kathmanduDate(-1) }),
         "releasedOn",
       );
     });
@@ -400,6 +403,120 @@ describe("admin notices API", () => {
       assert.equal(notice.status, "PUBLISHED");
       assert.equal(notice.displayStatus, "SCHEDULED");
       await createTestRequest().get(`/api/v1/notices/${notice.slug}`).expect(404);
+    });
+  });
+
+  describe("posted on", () => {
+    const MINUTE = 60 * 1000;
+
+    async function expectPostedAtError(
+      request: ReturnType<typeof post>,
+      message: string,
+    ): Promise<void> {
+      const response = await request;
+      assert.equal(response.status, 400, JSON.stringify(response.body));
+      const body = response.body as ErrorBody;
+      assert.equal(body.error.code, "VALIDATION_ERROR");
+      assert.ok(
+        body.error.details?.some(
+          (issue) => issue.field === "postedAt" && issue.message === message,
+        ),
+        `expected "${message}" on postedAt, got ${JSON.stringify(body.error.details)}`,
+      );
+    }
+
+    it("rejects a postedAt in the past on create", async () => {
+      const context = await setup();
+      await expectPostedAtError(
+        post(context, {
+          ...textNotice(),
+          status: "PUBLISHED",
+          postedAt: new Date(Date.now() - 10 * MINUTE).toISOString(),
+        }),
+        "Posted on cannot be in the past.",
+      );
+      assert.equal(await Notice.count(), 0);
+    });
+
+    it("allows two minutes of clock tolerance", async () => {
+      const context = await setup();
+      const notice = await created(context, {
+        ...textNotice(),
+        status: "PUBLISHED",
+        postedAt: new Date(Date.now() - MINUTE).toISOString(),
+      });
+      assert.equal(notice.displayStatus, "PUBLISHED");
+    });
+
+    it("rejects a postedAt in the past on update of a draft", async () => {
+      const context = await setup();
+      const notice = await created(context, textNotice());
+      await expectPostedAtError(
+        patch(context, notice.id, {
+          postedAt: new Date(Date.now() - 24 * HOUR).toISOString(),
+        }),
+        "Posted on cannot be in the past.",
+      );
+    });
+
+    it("lets a scheduled notice move to another future time or go live now", async () => {
+      const context = await setup();
+      const notice = await created(context, {
+        ...textNotice(),
+        status: "PUBLISHED",
+        postedAt: new Date(Date.now() + 2 * 24 * HOUR).toISOString(),
+      });
+      assert.equal(notice.displayStatus, "SCHEDULED");
+
+      const later = new Date(Date.now() + 3 * 24 * HOUR).toISOString();
+      const moved = await patch(context, notice.id, { postedAt: later }).expect(200);
+      assert.equal((moved.body as NoticeBody).data.postedAt, later);
+
+      const before = Date.now();
+      const cleared = await patch(context, notice.id, { postedAt: null }).expect(200);
+      const live = (cleared.body as NoticeBody).data;
+      assert.equal(live.displayStatus, "PUBLISHED");
+      assert.ok(live.postedAt);
+      assert.ok(Math.abs(new Date(live.postedAt).getTime() - before) < 60_000);
+    });
+
+    it("rejects changing postedAt once the notice is live", async () => {
+      const context = await setup();
+      const postedAt = new Date(Date.now() - 3 * HOUR);
+      const notice = await createTestNotice({
+        authorityId: context.authorityId,
+        status: NoticeStatus.PUBLISHED,
+        postedAt,
+      });
+
+      await expectPostedAtError(
+        patch(context, notice.id, {
+          postedAt: new Date(Date.now() + 24 * HOUR).toISOString(),
+        }),
+        "Posted on cannot be changed after the notice is live.",
+      );
+      await expectPostedAtError(
+        patch(context, notice.id, { postedAt: null }),
+        "Posted on cannot be changed after the notice is live.",
+      );
+
+      const stored = await Notice.findByPk(notice.id);
+      assert.equal(stored?.postedAt?.getTime(), postedAt.getTime());
+    });
+
+    it("accepts the stored postedAt sent back unchanged on a live notice", async () => {
+      const context = await setup();
+      const postedAt = new Date(Date.now() - 3 * HOUR);
+      const notice = await createTestNotice({
+        authorityId: context.authorityId,
+        status: NoticeStatus.PUBLISHED,
+        postedAt,
+      });
+
+      await patch(context, notice.id, {
+        title: "Renamed",
+        postedAt: postedAt.toISOString(),
+      }).expect(200);
     });
   });
 

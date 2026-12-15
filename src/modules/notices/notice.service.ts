@@ -27,6 +27,18 @@ import { NotFoundError, ValidationError, ValidationIssue } from "./notice.errors
 // already caps at 200, so this is belt and braces.
 const SLUG_BASE_MAX = 300;
 
+// Clock tolerance for "Posted on cannot be in the past": a time picked as "now"
+// in the browser is a little old by the time it reaches the database.
+const POSTED_AT_TOLERANCE_MS = 2 * 60 * 1000;
+
+const POSTED_AT_IN_PAST = "Posted on cannot be in the past.";
+const POSTED_AT_LOCKED = "Posted on cannot be changed after the notice is live.";
+
+function sameInstant(a: Date | null, b: Date | null): boolean {
+  if (!a || !b) return a === b;
+  return a.getTime() === b.getTime();
+}
+
 export interface NoticeWriteResult {
   notice: Notice;
   /** The write moved the notice into PUBLISHED (audited as notice.publish). */
@@ -174,6 +186,9 @@ export class NoticeService {
       const isPinned = dto.isPinned === true;
       const errors: ValidationIssue[] = [];
 
+      if (dto.postedAt) {
+        this.checkPostedAtNotPast(dto.postedAt, clock, errors);
+      }
       await this.checkAuthority(dto.authorityId, errors, transaction);
       const payload = await this.resolvePayload(
         {
@@ -256,13 +271,29 @@ export class NoticeService {
 
       let postedAt = dto.postedAt !== undefined ? dto.postedAt : notice.postedAt;
       let clock = await this.repository.getClock(postedAt, transaction);
+      const errors: ValidationIssue[] = [];
+
+      // Posted on is when the notice appears on the site: it can be moved to
+      // another future time (or cleared) until then, but never backdated, and
+      // it is fixed once the notice is live. Re-sending the stored value is
+      // not a change.
+      if (dto.postedAt !== undefined && !sameInstant(dto.postedAt, notice.postedAt)) {
+        const isLive =
+          previousStatus === NoticeStatus.PUBLISHED &&
+          notice.postedAt !== null &&
+          notice.postedAt.getTime() <= clock.now.getTime();
+        if (isLive) {
+          errors.push({ field: "postedAt", message: POSTED_AT_LOCKED });
+        } else if (dto.postedAt) {
+          this.checkPostedAtNotPast(dto.postedAt, clock, errors);
+        }
+      }
+
       // A published notice always has a go-live time (R6).
       if (status === NoticeStatus.PUBLISHED && !postedAt) {
         postedAt = clock.now;
         clock = { ...clock, postedOn: clock.today };
       }
-
-      const errors: ValidationIssue[] = [];
 
       if (dto.authorityId !== undefined && dto.authorityId !== notice.authorityId) {
         await this.checkAuthority(dto.authorityId, errors, transaction);
@@ -463,6 +494,16 @@ export class NoticeService {
         errors.push({ field, message: "Attachments must be PDF files or images." });
       }
     });
+  }
+
+  private checkPostedAtNotPast(
+    postedAt: Date,
+    clock: NoticeClock,
+    errors: ValidationIssue[],
+  ): void {
+    if (postedAt.getTime() < clock.now.getTime() - POSTED_AT_TOLERANCE_MS) {
+      errors.push({ field: "postedAt", message: POSTED_AT_IN_PAST });
+    }
   }
 
   // R4: an authority cannot have released a notice in the future, or after
