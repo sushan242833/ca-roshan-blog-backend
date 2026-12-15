@@ -19,7 +19,7 @@ npm install
 npm run dev
 ```
 
-This scaffold uses path aliases defined in `tsconfig.json`. The dev script uses `ts-node-dev` with `tsconfig-paths` to resolve the aliases at runtime.
+This scaffold uses path aliases defined in `tsconfig.json`. The dev script runs `nodemon`, which watches `src/` for `.ts` changes and restarts `ts-node --files --require tsconfig-paths/register src/index.ts`; `tsconfig-paths/register` resolves the aliases at runtime. `nodemon` and `ts-node` are devDependencies.
 
 ## Deployment
 
@@ -50,8 +50,8 @@ promoting the deploy — the same ordering, performed by hand.
 `npm ci --omit=dev` on its own is **not** a valid deploy step for this project: `tsc`
 lives in `devDependencies`, so a production-only install has nothing to compile
 `dist/` with. The `deploy:build` script installs the full tree, compiles, and then
-prunes — leaving `node_modules` free of TypeScript, supertest, sequelize-cli and
-ts-node-dev while `dist/` is already built.
+prunes — leaving `node_modules` free of TypeScript, supertest, sequelize-cli,
+nodemon and ts-node while `dist/` is already built.
 
 If your platform builds and runs in separate images (multi-stage Docker), compile in
 the build stage and run `npm ci --omit=dev` in the runtime stage, copying `dist/` across.
