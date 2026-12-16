@@ -26,6 +26,7 @@ export function validateLogin(
 }
 
 const MIN_PASSWORD_LENGTH = 12;
+const MAX_PASSWORD_BYTES = 72;
 
 export function validateChangePassword(
   req: Request<EmptyRequestParams, unknown, unknown>,
@@ -51,6 +52,16 @@ export function validateChangePassword(
     return next(
       new BadRequestError(
         `newPassword must be at least ${MIN_PASSWORD_LENGTH} characters.`,
+      ),
+    );
+  }
+
+  // bcrypt ignores bytes after the 72nd, so a longer password would be stored
+  // with its tail silently dropped.
+  if (Buffer.byteLength(newPassword, "utf8") > MAX_PASSWORD_BYTES) {
+    return next(
+      new BadRequestError(
+        `newPassword must be at most ${MAX_PASSWORD_BYTES} bytes (UTF-8); bcrypt ignores anything longer.`,
       ),
     );
   }

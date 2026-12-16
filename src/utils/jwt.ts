@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import jwt from "jsonwebtoken";
 import { env } from "@config/env";
 
@@ -19,10 +20,14 @@ export function signAccessToken(payload: { sub: string }): string {
   });
 }
 
+// The random jti makes every refresh token unique. Without it, two tokens
+// issued in the same second for the same admin are byte-identical, so a
+// rotation within that second would hand back the token it was meant to replace.
 export function signRefreshToken(payload: { sub: string }): string {
   return jwt.sign({ ...payload, type: "refresh" }, env.JWT_REFRESH_SECRET, {
     expiresIn: "7d",
     algorithm: ALGORITHM,
+    jwtid: randomUUID(),
   });
 }
 

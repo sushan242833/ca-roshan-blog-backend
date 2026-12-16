@@ -36,7 +36,7 @@ export const authPaths: PathCollection = {
               "description": "HTTP-only refresh token cookie.",
               "schema": {
                 "type": "string",
-                "example": "refreshToken=token; Path=/; HttpOnly; SameSite=Strict"
+                "example": "refreshToken=token; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=None"
               }
             }
           },
@@ -79,10 +79,11 @@ export const authPaths: PathCollection = {
         "Auth"
       ],
       "summary": "Admin logout",
-      "description": "Revokes the current refresh token and clears the refresh token cookie.",
+      "description": "Ends the session identified by the refresh token cookie or, failing that, by a valid bearer access token, and always clears the refresh token cookie. Requires an Origin header equal to FRONTEND_URL. Returns 200 even when no session matched.",
+      "security": [],
       "responses": {
         "200": {
-          "description": "Logout successful.",
+          "description": "Logout successful (also returned when no session matched).",
           "content": {
             "application/json": {
               "schema": {
@@ -91,8 +92,8 @@ export const authPaths: PathCollection = {
             }
           }
         },
-        "401": {
-          "$ref": "#/components/responses/UnauthorizedError"
+        "403": {
+          "description": "Origin header missing or not FRONTEND_URL."
         }
       }
     }
@@ -103,7 +104,7 @@ export const authPaths: PathCollection = {
         "Auth"
       ],
       "summary": "Refresh access token",
-      "description": "Uses the HTTP-only refresh token cookie to issue a new access token.",
+      "description": "Uses the HTTP-only refresh token cookie to issue a new access token. Requires an Origin header equal to FRONTEND_URL (403 otherwise).",
       "security": [],
       "responses": {
         "200": {
@@ -113,7 +114,7 @@ export const authPaths: PathCollection = {
               "description": "Rotated HTTP-only refresh token cookie.",
               "schema": {
                 "type": "string",
-                "example": "refreshToken=token; Path=/; HttpOnly; SameSite=Strict"
+                "example": "refreshToken=token; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=None"
               }
             }
           },

@@ -6,6 +6,7 @@ import {
 } from "@validation/auth.validation";
 import { authMiddleware } from "@middleware/auth.middleware";
 import { loginLimiter } from "@middleware/rate-limit";
+import { requireFrontendOrigin } from "@middleware/require-frontend-origin";
 import {
   ChangePasswordRequest,
   EmptyRequestBody,
@@ -19,13 +20,17 @@ router.post<EmptyRequestParams, unknown, LoginRequest>(
   validateLogin,
   controller.login,
 );
+// Logout is public on purpose: it must end the server session even when the
+// access token has already expired, so it works from the refresh cookie (or a
+// still-valid bearer token) and always clears the cookie.
 router.post<EmptyRequestParams, unknown, EmptyRequestBody>(
   "/logout",
-  authMiddleware,
+  requireFrontendOrigin,
   controller.logout,
 );
 router.post<EmptyRequestParams, unknown, EmptyRequestBody>(
   "/refresh",
+  requireFrontendOrigin,
   controller.refresh,
 );
 router.get<EmptyRequestParams, unknown, EmptyRequestBody>(

@@ -31,9 +31,30 @@ const TRUNCATED_TABLES = [
 let modelsRegistered = false;
 let databaseReady = false;
 
+const LOCAL_DB_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+
+// Every integration test truncates all tables, so this refuses anything that
+// could be a real database: a DATABASE_URL (which wins over DB_*), a remote
+// host, or a database whose name does not say "test".
 function assertSafeTestDatabase(): void {
   if (env.NODE_ENV !== "test") {
     throw new Error("Test database setup requires NODE_ENV=test.");
+  }
+
+  if (env.DATABASE_URL) {
+    throw new Error(
+      "Refusing to run tests while DATABASE_URL is set; tests use DB_HOST/DB_NAME and a *_test database.",
+    );
+  }
+
+  if (
+    !LOCAL_DB_HOSTS.has(env.DB_HOST) &&
+    process.env.ALLOW_REMOTE_TEST_DB !== "1"
+  ) {
+    throw new Error(
+      `Refusing to run tests against non-local DB_HOST "${env.DB_HOST}". ` +
+        "Set ALLOW_REMOTE_TEST_DB=1 only for a dedicated remote test database.",
+    );
   }
 
   if (!env.DB_NAME.toLowerCase().includes("test")) {

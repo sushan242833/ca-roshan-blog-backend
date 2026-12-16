@@ -81,6 +81,7 @@ describe("auth", () => {
 
     await createTestRequest()
       .post("/api/v1/auth/logout")
+      .set("Origin", env.FRONTEND_URL)
       .set("Authorization", `Bearer ${accessToken}`)
       .expect(200);
 
@@ -140,6 +141,7 @@ describe("auth", () => {
 
     await createTestRequest()
       .post("/api/v1/auth/logout")
+      .set("Origin", env.FRONTEND_URL)
       .set("Authorization", `Bearer ${first.accessToken}`)
       .expect(200);
 
@@ -161,5 +163,48 @@ describe("auth", () => {
         }),
       ValidationError,
     );
+  });
+
+  it("rejects login for an inactive admin with the generic 401", async () => {
+    const admin = await createAdmin();
+    await Admin.update({ isActive: false }, { where: { id: admin.admin.id } });
+
+    const response = await createTestRequest()
+      .post("/api/v1/auth/login")
+      .send({ email: admin.email, password: admin.password })
+      .expect(401);
+
+    assert.equal(response.body.message, "Invalid credentials");
+  });
+
+  it("rejects admin creation with a password over 72 bytes", async () => {
+    // 25 three-byte characters: only 25 characters long, but 75 bytes.
+    await assert.rejects(
+      () =>
+        authService.createAdmin({
+          name: "Longy",
+          email: "longy@example.test",
+          password: "€".repeat(25),
+        }),
+      ValidationError,
+    );
+  });
+
+  it("rejects a new password over 72 bytes on password change", async () => {
+    const admin = await createAdmin();
+    const { accessToken } = await loginAdmin(admin);
+
+    await createTestRequest()
+      .post("/api/v1/auth/password")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({ currentPassword: admin.password, newPassword: "a".repeat(73) })
+      .expect(400);
+
+    // A 72-byte password is still allowed.
+    await createTestRequest()
+      .post("/api/v1/auth/password")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({ currentPassword: admin.password, newPassword: "a".repeat(72) })
+      .expect(200);
   });
 });

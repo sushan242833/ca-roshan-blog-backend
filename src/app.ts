@@ -125,10 +125,31 @@ if (env.FEATURE_FLAG_NOTICES) {
 }
 app.use("/api/v1/auth/login", loginLimiter);
 
+// Temporary TRUST_PROXY check (DEBUG_TRUST_PROXY=1). Logs what Express
+// resolved as the client IP next to the raw X-Forwarded-For chain, at most once
+// a minute so a platform health check cannot flood the logs.
+const TRUST_PROXY_LOG_INTERVAL_MS = 60 * 1000;
+let lastTrustProxyLogAt = 0;
+
+function logTrustProxyDiagnostic(req: Request): void {
+  const now = Date.now();
+  if (now - lastTrustProxyLogAt < TRUST_PROXY_LOG_INTERVAL_MS) return;
+  lastTrustProxyLogAt = now;
+  console.log("[trust-proxy]", {
+    trustProxy: env.TRUST_PROXY,
+    ip: req.ip,
+    ips: req.ips,
+    xForwardedFor: req.get("x-forwarded-for") ?? null,
+  });
+}
+
 const healthHandler = (
-  _req: Request<EmptyRequestParams, unknown, EmptyRequestBody>,
+  req: Request<EmptyRequestParams, unknown, EmptyRequestBody>,
   res: Response,
 ) => {
+  if (env.DEBUG_TRUST_PROXY && req.originalUrl.startsWith("/api/v1/health")) {
+    logTrustProxyDiagnostic(req);
+  }
   return res.json({ success: true, message: "Server is running" });
 };
 

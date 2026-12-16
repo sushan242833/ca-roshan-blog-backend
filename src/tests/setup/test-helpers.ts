@@ -26,6 +26,17 @@ export interface TestAdmin {
 
 export interface LoginAdminResult {
   accessToken: string;
+  /** The refresh cookie as a "refreshToken=<value>" pair, ready for .set("Cookie", ...). */
+  refreshCookie: string;
+}
+
+/** The "name=value" pair of the refresh cookie in a response, or null. */
+export function extractRefreshCookie(
+  setCookie: string | string[] | undefined,
+): string | null {
+  const headers = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];
+  const header = headers.find((value) => value.startsWith("refreshToken="));
+  return header ? header.split(";")[0] : null;
 }
 
 export interface LoginResponseBody {
@@ -124,9 +135,14 @@ export async function loginAdmin(admin: TestAdmin): Promise<LoginAdminResult> {
     .send({ email: admin.email, password: admin.password })
     .expect(200);
   const body = response.body as LoginResponseBody;
+  const refreshCookie = extractRefreshCookie(response.headers["set-cookie"]);
+  if (!refreshCookie) {
+    throw new Error("Login response did not set a refresh cookie.");
+  }
 
   return {
     accessToken: body.data.accessToken,
+    refreshCookie,
   };
 }
 
