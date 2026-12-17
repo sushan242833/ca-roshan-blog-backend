@@ -17,6 +17,10 @@ export interface RawChapter {
 // (<h2>). Mirrors the frontend lib/toc.ts detection so the split lines up with
 // what readers see as headings. Only levels 1-3 are considered chapter/section
 // candidates; h4+ never starts a chapter.
+// Heading detection (h1-h3, or <p class="heading-N">) and the stripTags /
+// decodeEntities text extraction below mirror frontend/src/lib/toc.ts, so a
+// post's chapters and its table of contents see the same headings with the
+// same text. Keep them in sync. Ids are generated separately on each side.
 const HEADING_RE = /<(h[1-3]|p)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
 const HEADING_CLASS_RE = /\bheading-([1-3])\b/;
 

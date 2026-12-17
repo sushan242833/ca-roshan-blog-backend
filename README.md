@@ -1,6 +1,6 @@
 # Roshan Blog - Backend
 
-Backend scaffold for the Editorial Blog CMS. This repository contains the TypeScript + Express + Sequelize foundation. It intentionally does not implement business logic or CRUD APIs yet.
+The API behind the Editorial Blog CMS, built with TypeScript, Express and Sequelize on PostgreSQL. It serves posts, chapters, categories, tags, featured posts, media uploads, the newsletter, notices and the contact form, plus admin authentication.
 
 Quick start:
 
@@ -50,7 +50,7 @@ promoting the deploy — the same ordering, performed by hand.
 `npm ci --omit=dev` on its own is **not** a valid deploy step for this project: `tsc`
 lives in `devDependencies`, so a production-only install has nothing to compile
 `dist/` with. The `deploy:build` script installs the full tree, compiles, and then
-prunes — leaving `node_modules` free of TypeScript, supertest, sequelize-cli,
+prunes — leaving `node_modules` free of TypeScript, supertest,
 nodemon and ts-node while `dist/` is already built.
 
 If your platform builds and runs in separate images (multi-stage Docker), compile in
@@ -126,12 +126,12 @@ Flags follow the `FEATURE_FLAG_*` convention: the string `"1"` (or `"true"`) tur
 | `FEATURE_FLAG_CONTACT_PAGE` | `0` (off) | `1`/`true` = on, `0`/unset = off | Mounts the `POST /api/v1/contact` endpoint. When off, the route is unmounted and returns 404 — no live endpoint emails the owner. |
 | `FEATURE_FLAG_NOTICES` | `0` (off; on under `NODE_ENV=test`) | `1`/`true` = on, `0`/unset = off | Mounts the Notices APIs: `/api/v1/notices`, `/api/v1/notice-authorities`, `/api/v1/admin/notices` and `/api/v1/admin/notice-authorities`. When off, every one of them is unmounted and returns 404. Run the migrations (036–038) before turning it on. |
 
-`FEATURE_FLAG_CONTACT_PAGE` has two halves (`FEATURE_FLAG_NOTICES` is backend-only for now):
+Both flags have two halves:
 
 - **Backend (this repo) — runtime.** Read in `src/config/env.ts` and used to gate the route mount in `src/app.ts`. Flipping it requires only a **restart**.
 - **Frontend — build-time.** Inlined via `next.config.ts` and read through `src/config/features.ts`. Flipping it requires a **rebuild**.
 
-Set the flag to the same value in both `.env` files so the nav link, page, sitemap entry, and API endpoint appear/disappear together.
+Set each flag to the same value in both `.env` files so the nav links, pages, sitemap entries and API endpoints appear and disappear together.
 
 ## API
 
