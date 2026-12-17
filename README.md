@@ -19,7 +19,7 @@ npm install
 npm run dev
 ```
 
-This scaffold uses path aliases defined in `tsconfig.json`. The dev script uses `ts-node-dev` with `tsconfig-paths` to resolve the aliases at runtime.
+This scaffold uses path aliases defined in `tsconfig.json`. The dev script runs `nodemon`, which watches `src/` for `.ts` changes and restarts `ts-node --files --require tsconfig-paths/register src/index.ts`; `tsconfig-paths/register` resolves the aliases at runtime. `nodemon` and `ts-node` are devDependencies.
 
 ## Deployment
 
@@ -50,8 +50,8 @@ promoting the deploy — the same ordering, performed by hand.
 `npm ci --omit=dev` on its own is **not** a valid deploy step for this project: `tsc`
 lives in `devDependencies`, so a production-only install has nothing to compile
 `dist/` with. The `deploy:build` script installs the full tree, compiles, and then
-prunes — leaving `node_modules` free of TypeScript, supertest, sequelize-cli and
-ts-node-dev while `dist/` is already built.
+prunes — leaving `node_modules` free of TypeScript, supertest, sequelize-cli,
+nodemon and ts-node while `dist/` is already built.
 
 If your platform builds and runs in separate images (multi-stage Docker), compile in
 the build stage and run `npm ci --omit=dev` in the runtime stage, copying `dist/` across.
@@ -61,6 +61,62 @@ loads `dist/register-paths.js`, which requires it to resolve the `@config/*`-sty
 path aliases. Moving it back into `devDependencies` will make a pruned production
 install crash on boot.
 
+## Seeding the admin account
+
+`npm run db:seed-admin` (or `db:seed-admin:prod` against an already-built
+`dist/`) creates the single admin account. It refuses to run, with a
+`Refusing to seed: ...` error, when:
+
+- `ADMIN_EMAIL` or `ADMIN_PASSWORD` is missing, in **any** environment,
+  development included. There is no fallback;
+- either is still the `.env.example` placeholder (the email is compared
+  case-insensitively). Those values are public;
+- `DATABASE_URL` is set but `NODE_ENV` is not explicitly `production`. This
+  catches a local shell that is pointed at the production database by
+  accident. Seed production from the Render Shell, where `NODE_ENV=production`
+  is set.
+
+The password must be 12 characters to 72 bytes (UTF-8). bcrypt ignores
+anything past 72 bytes, so longer passwords are rejected rather than silently
+truncated. If an admin already exists the seeder does nothing.
+
+## Testing
+
+```bash
+npm test
+```
+
+The integration suite **truncates every table** before each test, so two guards
+stop it from touching a real database:
+
+1. **`src/config/env.ts`** throws at load time when `NODE_ENV=test` and
+   `DATABASE_URL` is set (in the shell or in `.env`):
+   `DATABASE_URL must not be set when NODE_ENV=test; tests use DB_HOST/DB_NAME and a *_test database.`
+   Remove or comment out `DATABASE_URL` in `.env` before running tests.
+2. **`assertSafeTestDatabase()`** in `src/tests/setup/test-db.ts` runs before
+   any database work and refuses when:
+   - `DATABASE_URL` is set;
+   - `DB_HOST` is not `localhost`, `127.0.0.1` or `::1`, unless
+     `ALLOW_REMOTE_TEST_DB=1` is set for a dedicated remote test database;
+   - the database name does not contain `test`. Under `NODE_ENV=test` the name
+     is `TEST_DB_NAME`, else `DB_NAME` when it already contains `test`, else
+     `<DB_NAME>_test`.
+
+## Checking TRUST_PROXY (temporary diagnostic)
+
+`TRUST_PROXY` must equal the number of proxies in front of the app, or the
+per-IP rate limits either lump every visitor into one bucket or trust a
+spoofed `X-Forwarded-For`. To check it in production:
+
+1. Set `DEBUG_TRUST_PROXY=1` on the service and redeploy or restart.
+2. Request `GET /api/v1/health` from a machine whose public IP you know.
+3. Read the `[trust-proxy]` log line: `ip` should be your public IP. `ips` and
+   `xForwardedFor` show the whole chain; the number of proxy addresses after
+   your own IP is the correct `TRUST_PROXY` value.
+4. **Set `DEBUG_TRUST_PROXY` back to `0` (or remove it)** and restart. The line
+   is logged at most once a minute, but it records client IP addresses and
+   should not stay on.
+
 ## Feature flags
 
 Flags follow the `FEATURE_FLAG_*` convention: the string `"1"` (or `"true"`) turns a feature **on**; `"0"` or an unset variable turns it **off**. The default when unset is always **off**, so forgetting the variable hides the feature rather than exposing it.
@@ -68,8 +124,9 @@ Flags follow the `FEATURE_FLAG_*` convention: the string `"1"` (or `"true"`) tur
 | Flag | Default | Values | Effect |
 | --- | --- | --- | --- |
 | `FEATURE_FLAG_CONTACT_PAGE` | `0` (off) | `1`/`true` = on, `0`/unset = off | Mounts the `POST /api/v1/contact` endpoint. When off, the route is unmounted and returns 404 — no live endpoint emails the owner. |
+| `FEATURE_FLAG_NOTICES` | `0` (off; on under `NODE_ENV=test`) | `1`/`true` = on, `0`/unset = off | Mounts the Notices APIs: `/api/v1/notices`, `/api/v1/notice-authorities`, `/api/v1/admin/notices` and `/api/v1/admin/notice-authorities`. When off, every one of them is unmounted and returns 404. Run the migrations (036–038) before turning it on. |
 
-This flag has two halves:
+`FEATURE_FLAG_CONTACT_PAGE` has two halves (`FEATURE_FLAG_NOTICES` is backend-only for now):
 
 - **Backend (this repo) — runtime.** Read in `src/config/env.ts` and used to gate the route mount in `src/app.ts`. Flipping it requires only a **restart**.
 - **Frontend — build-time.** Inlined via `next.config.ts` and read through `src/config/features.ts`. Flipping it requires a **rebuild**.

@@ -18,6 +18,10 @@ export interface Env {
   // app.set("trust proxy", ...). Kept as a specific hop count (not `true`) so a
   // client cannot spoof X-Forwarded-For to escape rate limiting.
   TRUST_PROXY: number;
+  // Temporary diagnostic: when on, GET /api/v1/health logs req.ip, req.ips and
+  // X-Forwarded-For (at most once a minute) so TRUST_PROXY can be checked
+  // against the real proxy chain. Default off; turn it off again afterwards.
+  DEBUG_TRUST_PROXY: boolean;
   // Single connection URL from a managed Postgres provider. When set it wins
   // over the discrete DB_* fields below.
   DATABASE_URL?: string;
@@ -56,6 +60,9 @@ export interface Env {
   NEWSLETTER_EMAIL_RATE_LIMIT_PER_SECOND: number;
   // Feature flags: "1"/"true" = on, "0"/unset = off (default off).
   FEATURE_FLAG_CONTACT_PAGE: boolean;
+  // Mounts the public and admin Notices APIs. Defaults on only under
+  // NODE_ENV=test, so the integration suite exercises the routes.
+  FEATURE_FLAG_NOTICES: boolean;
   // Only used at seed time (npm run db:seed-admin), never at runtime.
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD?: string;
@@ -104,6 +111,9 @@ const WEAK_SECRETS = new Set([
   "another-super-secret-key",
   "test_jwt_secret",
   "test_jwt_refresh_secret",
+  // The .env.example placeholders.
+  "your_jwt_secret",
+  "your_jwt_refresh_secret",
   "changeme",
   "secret",
 ]);
@@ -129,6 +139,31 @@ function getStrongSecret(name: string, nodeEnv: Env["NODE_ENV"]): string {
   }
 
   return value;
+}
+
+// Two secrets that are the same would let one token kind verify as the other
+// should the `type` claim check ever regress.
+export function assertDistinctJwtSecrets(
+  accessSecret: string,
+  refreshSecret: string,
+): void {
+  if (accessSecret === refreshSecret) {
+    throw new Error("JWT_SECRET and JWT_REFRESH_SECRET must differ.");
+  }
+}
+
+// The test suite truncates every table. DATABASE_URL wins over DB_* when set,
+// so under NODE_ENV=test it would point the suite at whatever database that URL
+// names, which has been production before.
+export function assertNoDatabaseUrlUnderTest(
+  nodeEnv: string | undefined,
+  databaseUrl: string | undefined,
+): void {
+  if (nodeEnv === "test" && databaseUrl) {
+    throw new Error(
+      "DATABASE_URL must not be set when NODE_ENV=test; tests use DB_HOST/DB_NAME and a *_test database.",
+    );
+  }
 }
 
 function getTrustProxyEnv(nodeEnv: Env["NODE_ENV"]): number {
@@ -160,6 +195,7 @@ const testDatabaseName =
     : "roshan_blog_test");
 
 const databaseUrl = getOptionalEnv("DATABASE_URL");
+assertNoDatabaseUrlUnderTest(resolvedNodeEnv, databaseUrl);
 
 // With DATABASE_URL supplying host/user/password/database, the discrete DB_*
 // variables become optional. Without it they stay mandatory, so a
@@ -201,10 +237,15 @@ function getMediaStorageDriver(
   return driver;
 }
 
+const jwtSecret = getStrongSecret("JWT_SECRET", resolvedNodeEnv);
+const jwtRefreshSecret = getStrongSecret("JWT_REFRESH_SECRET", resolvedNodeEnv);
+assertDistinctJwtSecrets(jwtSecret, jwtRefreshSecret);
+
 const env: Env = {
   PORT: configuredPort,
   NODE_ENV: resolvedNodeEnv,
   TRUST_PROXY: getTrustProxyEnv(resolvedNodeEnv),
+  DEBUG_TRUST_PROXY: getOptionalEnv("DEBUG_TRUST_PROXY") === "1",
   DATABASE_URL: databaseUrl,
   DB_SSL_CA: getOptionalEnv("DB_SSL_CA"),
   DB_SSL: getBooleanEnv(
@@ -224,8 +265,8 @@ const env: Env = {
       : getEnv("DB_NAME"),
   DB_USER: getDatabaseField("DB_USER", getEnv("USER", "postgres")),
   DB_PASSWORD: getDatabaseField("DB_PASSWORD", ""),
-  JWT_SECRET: getStrongSecret("JWT_SECRET", resolvedNodeEnv),
-  JWT_REFRESH_SECRET: getStrongSecret("JWT_REFRESH_SECRET", resolvedNodeEnv),
+  JWT_SECRET: jwtSecret,
+  JWT_REFRESH_SECRET: jwtRefreshSecret,
   MEDIA_BASE_URL: getEnv(
     "MEDIA_BASE_URL",
     `http://localhost:${configuredPort}`,
@@ -250,6 +291,7 @@ const env: Env = {
     "2",
   ),
   FEATURE_FLAG_CONTACT_PAGE: getBooleanEnv("FEATURE_FLAG_CONTACT_PAGE", false),
+  FEATURE_FLAG_NOTICES: getBooleanEnv("FEATURE_FLAG_NOTICES", isTestEnvironment),
   ADMIN_EMAIL: getOptionalEnv("ADMIN_EMAIL"),
   ADMIN_PASSWORD: getOptionalEnv("ADMIN_PASSWORD"),
   ADMIN_NAME: getOptionalEnv("ADMIN_NAME"),

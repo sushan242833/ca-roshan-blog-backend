@@ -10,6 +10,9 @@ import { PostTag } from "./post-tag.model";
 import { PostChapter } from "./post-chapter.model";
 import { AuditLog } from "./audit-log.model";
 import { Media } from "@modules/media/media.model";
+import { Notice } from "@modules/notices/notice.model";
+import { NoticeAuthority } from "@modules/notices/notice-authority.model";
+import { NoticeAttachment } from "@modules/notices/notice-attachment.model";
 
 const models = [
   Admin,
@@ -23,6 +26,9 @@ const models = [
   PostChapter,
   AuditLog,
   Media,
+  NoticeAuthority,
+  Notice,
+  NoticeAttachment,
 ];
 
 export function registerModels(instance = sequelize) {
@@ -42,4 +48,7 @@ export {
   PostChapter,
   AuditLog,
   Media,
+  NoticeAuthority,
+  Notice,
+  NoticeAttachment,
 };

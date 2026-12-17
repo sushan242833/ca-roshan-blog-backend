@@ -6,7 +6,7 @@ import { AuthenticatedAdmin } from "@app-types/authenticated-admin";
 
 const ADMIN_ROLE = "admin";
 
-function isIssuedBeforeCutoff(
+export function isIssuedBeforeCutoff(
   payload: TokenPayload,
   cutoff: Date | null | undefined,
 ): boolean {

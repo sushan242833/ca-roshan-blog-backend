@@ -149,7 +149,7 @@ export const mediaSchemas: SchemaCollection = {
   },
   MediaUsage: {
     type: "object",
-    required: ["inUse", "posts", "usedByAuthorAvatar"],
+    required: ["inUse", "posts", "usedByAuthorAvatar", "notices"],
     description:
       "Where a media item is referenced. Anything with `inUse: true` cannot be deleted.",
     properties: {
@@ -202,6 +202,31 @@ export const mediaSchemas: SchemaCollection = {
         type: "boolean",
         description: "The file is the author profile picture.",
         example: false,
+      },
+      notices: {
+        type: "array",
+        description:
+          "Notices referencing the file as their main file, an attachment, or inside their text. Trashed notices count too.",
+        items: {
+          type: "object",
+          required: ["noticeId", "title", "slug", "status", "trashed", "usedAs"],
+          properties: {
+            noticeId: { type: "string", format: "uuid" },
+            title: { type: "string", example: "VAT return deadline extended" },
+            slug: { type: "string", example: "vat-return-deadline-extended" },
+            status: {
+              type: "string",
+              enum: ["DRAFT", "PUBLISHED", "ARCHIVED"],
+              example: "PUBLISHED",
+            },
+            trashed: { type: "boolean", example: false },
+            usedAs: {
+              type: "array",
+              items: { type: "string", enum: ["file", "attachment", "content"] },
+              example: ["file"],
+            },
+          },
+        },
       },
     },
   },
