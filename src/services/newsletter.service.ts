@@ -11,6 +11,7 @@ import {
   toSubscriberResponse,
 } from "@dto/subscriber.dto";
 import { PaginatedResponse } from "@dto/pagination.dto";
+import { paginate } from "@utils/pagination";
 import { NotFoundError, ValidationError } from "@errors/http-error";
 import { NewsletterLogStatus } from "@models/newsletter-log.model";
 import { PostStatus } from "@models/post.model";
@@ -65,23 +66,6 @@ function getErrorMessage(error: unknown): string {
   }
 
   return "Unknown newsletter delivery error.";
-}
-
-function pagination<T>(
-  rows: T[],
-  count: number,
-  page: number,
-  limit: number,
-): PaginatedResponse<T> {
-  return {
-    items: rows,
-    pagination: {
-      page,
-      limit,
-      total: count,
-      totalPages: Math.ceil(count / limit),
-    },
-  };
 }
 
 export class NewsletterService implements NewsletterJobWorker {
@@ -182,7 +166,7 @@ export class NewsletterService implements NewsletterJobWorker {
     filters: SubscriberListFilters,
   ): Promise<PaginatedResponse<SubscriberResponse>> {
     const { rows, count } = await this.subscribers.adminList(filters);
-    return pagination(
+    return paginate(
       rows.map(toSubscriberResponse),
       count,
       filters.page,

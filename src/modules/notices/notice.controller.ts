@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import { ParamsDictionary } from "express-serve-static-core";
 import { IdRequestParams, SlugRequestParams } from "@app-types/http.requests";
 import { AuditAction, auditContext, recordAudit } from "@utils/audit";
+import { paginationMeta } from "@utils/pagination";
 import noticeService from "./notice.service";
 import noticePinService from "./notice-pin.service";
 import noticeAuthorityService from "./notice-authority.service";
@@ -17,7 +18,6 @@ import {
   toNoticeAuthorityResponse,
   toNoticeDetailResponse,
   toNoticeSummaryResponse,
-  toPagination,
   toPinNoticeDto,
   toPublicNoticeDetailQuery,
   toPublicNoticeListQuery,
@@ -69,7 +69,7 @@ export async function listPublicNotices(
     const data: PublicNoticeListResponse = {
       pinned: result.pinned.map(toNoticeSummaryResponse),
       items: result.items.map(toNoticeSummaryResponse),
-      pagination: toPagination(listQuery.page, listQuery.limit, result.total),
+      pagination: paginationMeta(listQuery.page, listQuery.limit, result.total),
     };
     return res.json({ success: true, data });
   } catch (err) {
@@ -141,7 +141,7 @@ export async function listAdminNotices(
     const result = await noticeService.listAdmin(listQuery);
     const data: AdminNoticeListResponse = {
       items: result.items.map(toAdminNoticeSummaryResponse),
-      pagination: toPagination(listQuery.page, listQuery.limit, result.total),
+      pagination: paginationMeta(listQuery.page, listQuery.limit, result.total),
     };
     return res.json({ success: true, data });
   } catch (err) {

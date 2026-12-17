@@ -8,48 +8,14 @@ import {
   SubscribeRequest,
   SubscriberTokenRequest,
 } from "@app-types/http.requests";
+import {
+  MAX_LIMIT,
+  RequestQuery,
+  getQueryString,
+  getPositiveIntegerQuery,
+} from "@utils/query-params";
 
 const DEFAULT_ADMIN_LIMIT = 20;
-const MAX_LIMIT = 100;
-
-type RequestQuery = Request<
-  EmptyRequestParams,
-  unknown,
-  EmptyRequestBody
->["query"];
-
-function getQueryString(value: RequestQuery[string]): string | undefined {
-  if (typeof value === "string") {
-    return value;
-  }
-
-  if (Array.isArray(value) && typeof value[0] === "string") {
-    return value[0];
-  }
-
-  return undefined;
-}
-
-function getPositiveIntegerQuery(
-  req: { query: RequestQuery },
-  field: string,
-  fallback: number,
-  max?: number,
-): number {
-  const rawValue = getQueryString(req.query[field]);
-  if (typeof rawValue === "undefined") {
-    return fallback;
-  }
-
-  const parsed = Number(rawValue);
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    throw new ValidationError([
-      { field, message: `${field} must be a positive integer.` },
-    ]);
-  }
-
-  return typeof max === "number" ? Math.min(parsed, max) : parsed;
-}
 
 function getStatusQuery(req: { query: RequestQuery }): SubscriberStatus | undefined {
   const rawValue = getQueryString(req.query.status);
@@ -123,7 +89,7 @@ export async function adminListSubscribers(
   try {
     const result = await newsletterService.adminList({
       page: getPositiveIntegerQuery(req, "page", 1),
-      limit: getPositiveIntegerQuery(req, "limit", DEFAULT_ADMIN_LIMIT, MAX_LIMIT),
+      limit: getPositiveIntegerQuery(req, "limit", DEFAULT_ADMIN_LIMIT, { max: MAX_LIMIT }),
       status: getStatusQuery(req),
       search: getQueryString(req.query.search) ?? getQueryString(req.query.q),
     });

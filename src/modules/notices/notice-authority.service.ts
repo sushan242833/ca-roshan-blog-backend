@@ -1,5 +1,6 @@
 import { Transaction } from "sequelize";
 import { slugify } from "@utils/index";
+import { uniqueSlug } from "@utils/unique-slug";
 import { NoticeAuthority } from "./notice-authority.model";
 import noticeAuthorityRepository, {
   NoticeAuthorityRepository,
@@ -108,15 +109,9 @@ export class NoticeAuthorityService {
     excludeId: string | null,
     transaction: Transaction,
   ): Promise<string> {
-    const base = toSlug(value);
-    let slug = base;
-    let suffix = 2;
-    // eslint-disable-next-line no-await-in-loop
-    while (await this.repository.slugTaken(slug, excludeId, transaction)) {
-      slug = `${base}-${suffix}`;
-      suffix += 1;
-    }
-    return slug;
+    return uniqueSlug(toSlug(value), (slug) =>
+      this.repository.slugTaken(slug, excludeId, transaction),
+    );
   }
 }
 

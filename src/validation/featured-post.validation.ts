@@ -2,9 +2,8 @@ import { NextFunction, Request, Response } from "express";
 import { FEATURED_SLOT_COUNT } from "@dto/featured-posts.dto";
 import { ValidationError, ValidationIssue } from "@errors/http-error";
 import { EmptyRequestParams } from "@app-types/http.requests";
+import { isUuid } from "@utils/uuid";
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -34,7 +33,7 @@ function validateSlot(
     });
   }
 
-  if (postId !== null && (typeof postId !== "string" || !UUID_REGEX.test(postId))) {
+  if (postId !== null && !isUuid(postId)) {
     errors.push({
       field: `${field}.postId`,
       message: "postId must be a valid UUID or null.",

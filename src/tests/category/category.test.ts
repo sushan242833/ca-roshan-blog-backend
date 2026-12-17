@@ -18,6 +18,17 @@ describe("CategoryService", () => {
     await teardownIntegrationTests();
   });
 
+  it("numbers duplicate generated slugs from -1", async () => {
+    const first = await CategoryService.create({ name: "Tax Planning" });
+    const second = await CategoryService.create({ name: "Tax Planning" });
+    const third = await CategoryService.create({ name: "Tax Planning" });
+
+    assert.deepEqual(
+      [first.slug, second.slug, third.slug],
+      ["tax-planning", "tax-planning-1", "tax-planning-2"],
+    );
+  });
+
   it("creates a category with a generated slug", async () => {
     const category = await CategoryService.create({ name: "Tax Planning" });
 

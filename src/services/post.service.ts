@@ -2,6 +2,7 @@ import { randomBytes } from "crypto";
 import { Transaction } from "sequelize";
 import { CreatePostDto } from "@dto/create-post.dto";
 import { PaginatedResponse } from "@dto/pagination.dto";
+import { paginate } from "@utils/pagination";
 import {
   PostDetailResponse,
   PostSummaryResponse,
@@ -33,6 +34,7 @@ import { regeneratePostChapters } from "@services/post-chapter.service";
 import { sanitizeArticleHtml } from "@utils/sanitize-content";
 import { hashToken } from "@utils/token-hash";
 import { slugify } from "@utils/index";
+import { uniqueSlug } from "@utils/unique-slug";
 
 const WORDS_PER_MINUTE = 200;
 const MAX_META_TITLE_LENGTH = 60;
@@ -222,23 +224,6 @@ function validateSeo(
   if (errors.length > 0) {
     throw new ValidationError(errors);
   }
-}
-
-function pagination<T>(
-  rows: T[],
-  count: number,
-  page: number,
-  limit: number,
-): PaginatedResponse<T> {
-  return {
-    items: rows,
-    pagination: {
-      page,
-      limit,
-      total: count,
-      totalPages: Math.ceil(count / limit),
-    },
-  };
 }
 
 export class PostService {
@@ -601,7 +586,7 @@ export class PostService {
     filters: PostListFilters,
   ): Promise<PaginatedResponse<PostSummaryResponse>> {
     const { rows, count } = await this.repository.listPublished(filters);
-    return pagination(
+    return paginate(
       rows.map(toPostSummaryResponse),
       count,
       filters.page,
@@ -614,7 +599,7 @@ export class PostService {
     limit: number,
   ): Promise<PaginatedResponse<PostSummaryResponse>> {
     const { rows, count } = await this.repository.listFeatured(page, limit);
-    return pagination(rows.map(toPostSummaryResponse), count, page, limit);
+    return paginate(rows.map(toPostSummaryResponse), count, page, limit);
   }
 
   async getBySlug(slug: string): Promise<PostDetailResponse> {
@@ -698,7 +683,7 @@ export class PostService {
     filters: AdminPostListFilters,
   ): Promise<PaginatedResponse<PostSummaryResponse>> {
     const { rows, count } = await this.repository.adminList(filters);
-    return pagination(
+    return paginate(
       rows.map(toPostSummaryResponse),
       count,
       filters.page,
@@ -785,16 +770,9 @@ export class PostService {
     excludePostId: string | undefined,
     transaction: Transaction,
   ): Promise<string> {
-    const baseSlug = slugify(source);
-    let slug = baseSlug;
-    let suffix = 2;
-
-    while (await this.repository.slugExists(slug, excludePostId, transaction)) {
-      slug = `${baseSlug}-${suffix}`;
-      suffix += 1;
-    }
-
-    return slug;
+    return uniqueSlug(slugify(source), (slug) =>
+      this.repository.slugExists(slug, excludePostId, transaction),
+    );
   }
 
   private async assertFeaturedImageExists(
