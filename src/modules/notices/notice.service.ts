@@ -1,5 +1,6 @@
 import { Transaction } from "sequelize";
 import { slugify } from "@utils/index";
+import { uniqueSlug } from "@utils/unique-slug";
 import sanitizeArticleHtml from "@utils/sanitize-content";
 import { isDocumentMimeType, isImageMimeType } from "@modules/media/media.dto";
 import { Media } from "@modules/media/media.model";
@@ -550,14 +551,9 @@ export class NoticeService {
     transaction: Transaction,
   ): Promise<string> {
     const base = slugify(title, "notice").slice(0, SLUG_BASE_MAX).replace(/-+$/g, "");
-    let slug = base;
-    let suffix = 2;
-    // eslint-disable-next-line no-await-in-loop
-    while (await this.repository.slugTaken(slug, excludeId, transaction)) {
-      slug = `${base}-${suffix}`;
-      suffix += 1;
-    }
-    return slug;
+    return uniqueSlug(base, (slug) =>
+      this.repository.slugTaken(slug, excludeId, transaction),
+    );
   }
 }
 

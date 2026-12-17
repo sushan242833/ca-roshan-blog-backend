@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { ParamsDictionary } from "express-serve-static-core";
 import { ValidationError, ValidationIssue } from "@errors/http-error";
+import { isUuid } from "@utils/uuid";
 import { NoticeFormat, NoticeStatus } from "./notice.model";
 import {
   AUTHORITY_NAME_MAX,
@@ -18,8 +19,6 @@ import { NOTICE_ADMIN_TABS, NOTICE_SORTS } from "./notice.repository";
 // Shape checks only: types, lengths, formats and enums. Whether the authority
 // or media exists, and every date/format rule, is decided by the service.
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 // An explicit offset is required, so "10:00" is never read in the server's zone.
 const DATE_TIME_REGEX =
@@ -29,10 +28,6 @@ type Body = Record<string, unknown>;
 
 function isRecord(value: unknown): value is Body {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function isUuid(value: unknown): value is string {
-  return typeof value === "string" && UUID_REGEX.test(value);
 }
 
 // A real calendar date, so 2026-02-30 is rejected rather than rolled over.
@@ -119,11 +114,15 @@ function checkEnum(
   }
 }
 
-function checkUuid(
+// Absent: an error only when required. Null: accepted when nullable, otherwise
+// it falls through to the format check (and gets the format message).
+function checkField(
   body: Body,
   key: string,
   errors: ValidationIssue[],
   options: { required: boolean; nullable: boolean },
+  isValid: (value: unknown) => boolean,
+  message: string,
 ): void {
   if (!present(body, key)) {
     if (options.required) {
@@ -134,9 +133,18 @@ function checkUuid(
   if (body[key] === null && options.nullable) {
     return;
   }
-  if (!isUuid(body[key])) {
-    errors.push({ field: key, message: `${key} must be a valid UUID.` });
+  if (!isValid(body[key])) {
+    errors.push({ field: key, message });
   }
+}
+
+function checkUuid(
+  body: Body,
+  key: string,
+  errors: ValidationIssue[],
+  options: { required: boolean; nullable: boolean },
+): void {
+  checkField(body, key, errors, options, isUuid, `${key} must be a valid UUID.`);
 }
 
 function checkDate(
@@ -145,18 +153,7 @@ function checkDate(
   errors: ValidationIssue[],
   options: { required: boolean; nullable: boolean },
 ): void {
-  if (!present(body, key)) {
-    if (options.required) {
-      errors.push({ field: key, message: `${key} is required.` });
-    }
-    return;
-  }
-  if (body[key] === null && options.nullable) {
-    return;
-  }
-  if (!isDateOnly(body[key])) {
-    errors.push({ field: key, message: `${key} must be a valid date (YYYY-MM-DD).` });
-  }
+  checkField(body, key, errors, options, isDateOnly, `${key} must be a valid date (YYYY-MM-DD).`);
 }
 
 function checkNoticeBody(body: Body, isCreate: boolean): ValidationIssue[] {

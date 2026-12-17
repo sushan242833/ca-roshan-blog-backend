@@ -338,10 +338,6 @@ export interface AdminNoticeListResponse {
   pagination: PaginationMeta;
 }
 
-export function toPagination(page: number, limit: number, total: number): PaginationMeta {
-  return { page, limit, total, totalPages: Math.ceil(total / limit) };
-}
-
 function toIso(value: Date | null | undefined): string | null {
   return value ? new Date(value).toISOString() : null;
 }

@@ -22,7 +22,6 @@
       "@utils/*": ["utils/*"],
       "@validation/*": ["validation/*"],
       "@app-types/*": ["types/*"],
-      "@constants/*": ["constants/*"],
       "@dto/*": ["dto/*"],
       "@modules/*": ["modules/*"],
       "@errors/*": ["errors/*"],

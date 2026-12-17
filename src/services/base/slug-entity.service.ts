@@ -2,6 +2,7 @@ import { Model, ModelStatic, Op, Transaction } from "sequelize";
 import { sequelize } from "@models/index";
 import { ConflictError, NotFoundError } from "@errors/http-error";
 import { slugify } from "@utils/index";
+import { uniqueSlug } from "@utils/unique-slug";
 
 export interface SlugEntityAttributes {
   id: string;
@@ -35,15 +36,13 @@ export class SlugEntityService<TModel extends Model & SlugEntityAttributes> {
     name: string,
     transaction: Transaction,
   ): Promise<string> {
-    const base = slugify(name, this.entityName.toLowerCase());
-    let slug = base;
-    let idx = 1;
-    // eslint-disable-next-line no-await-in-loop
-    while (await this.model.findOne({ where: { slug } as any, transaction })) {
-      slug = `${base}-${idx}`;
-      idx += 1;
-    }
-    return slug;
+    // Categories and tags number duplicates from -1 (unlike posts and notices).
+    return uniqueSlug(
+      slugify(name, this.entityName.toLowerCase()),
+      async (slug) =>
+        Boolean(await this.model.findOne({ where: { slug } as any, transaction })),
+      1,
+    );
   }
 
   async create(dto: SlugEntityCreateDto): Promise<TModel> {

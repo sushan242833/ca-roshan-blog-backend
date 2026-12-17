@@ -6,9 +6,8 @@ import {
 } from "@errors/http-error";
 import { PostStatus } from "@models/post.model";
 import { EmptyRequestParams, IdRequestParams } from "@app-types/http.requests";
+import { isUuid } from "@utils/uuid";
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_META_TITLE_LENGTH = 60;
 const MAX_META_DESCRIPTION_LENGTH = 160;
 
@@ -84,7 +83,7 @@ function validateOptionalUuid(
     return;
   }
 
-  if (typeof value !== "string" || !UUID_REGEX.test(value)) {
+  if (!isUuid(value)) {
     errors.push({ field, message: `${field} must be a valid UUID.` });
   }
 }
@@ -101,7 +100,7 @@ function validateOptionalUuidArray(
 
   if (
     !Array.isArray(value) ||
-    value.some((item) => typeof item !== "string" || !UUID_REGEX.test(item))
+    value.some((item) => !isUuid(item))
   ) {
     errors.push({ field, message: `${field} must be an array of UUIDs.` });
   }
@@ -268,7 +267,7 @@ export function validatePostIdParam(
   _res: Response,
   next: NextFunction,
 ) {
-  if (!UUID_REGEX.test(req.params.id)) {
+  if (!isUuid(req.params.id)) {
     return next(new NotFoundError("Post not found."));
   }
 

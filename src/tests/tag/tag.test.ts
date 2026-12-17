@@ -18,6 +18,17 @@ describe("TagService", () => {
     await teardownIntegrationTests();
   });
 
+  it("numbers duplicate generated slugs from -1", async () => {
+    const first = await TagService.create({ name: "Tax Planning" });
+    const second = await TagService.create({ name: "Tax Planning" });
+    const third = await TagService.create({ name: "Tax Planning" });
+
+    assert.deepEqual(
+      [first.slug, second.slug, third.slug],
+      ["tax-planning", "tax-planning-1", "tax-planning-2"],
+    );
+  });
+
   it("creates a tag with a generated slug", async () => {
     const tag = await TagService.create({ name: "Tax Planning" });
 
