@@ -1,3 +1,5 @@
+// Post API response shapes. frontend/src/types/post.ts mirrors these types;
+// update both when a response changes.
 import Admin from "@models/admin.model";
 import { Category } from "@models/category.model";
 import { Post, PostStatus } from "@models/post.model";

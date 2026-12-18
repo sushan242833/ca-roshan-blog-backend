@@ -16,12 +16,16 @@ const IS_PRODUCTION = process.env.NODE_ENV === "production";
 // and Secure can't be satisfied on plain-HTTP local dev — so None is reserved
 // for production HTTPS. Locally, Lax suffices: localhost:3000 → localhost:4000
 // is same-site (ports are ignored), so the cookie still accompanies fetches.
-const REFRESH_COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: IS_PRODUCTION,
-  sameSite: IS_PRODUCTION ? ("none" as const) : ("lax" as const),
-  path: "/",
-};
+export function refreshCookieOptions(isProduction: boolean) {
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? ("none" as const) : ("lax" as const),
+    path: "/",
+  };
+}
+
+const REFRESH_COOKIE_OPTIONS = refreshCookieOptions(IS_PRODUCTION);
 
 export async function login(
   req: Request<EmptyRequestParams, unknown, LoginRequest>,
@@ -79,21 +83,34 @@ export async function logout(
   next: NextFunction,
 ) {
   try {
-    const admin = req.user;
-    if (!admin) return res.status(200).json({ success: true });
-    await authService.logout(admin.id);
+    // Public route: the access token may already have expired, so the session
+    // is found from the refresh cookie first and a bearer token second.
+    const refreshToken: unknown = req.cookies?.[COOKIE_NAME];
+    const header = req.get("authorization");
+    const accessToken = header?.startsWith("Bearer ")
+      ? header.slice("Bearer ".length)
+      : undefined;
 
-    const { ip, userAgent } = auditContext(req);
-    await recordAudit({
-      action: "auth.logout",
-      outcome: "success",
-      actorId: admin.id,
-      targetType: "admin",
-      targetId: admin.id,
-      ip,
-      userAgent,
+    const revokedAdminId = await authService.logoutWithTokens({
+      refreshToken: typeof refreshToken === "string" ? refreshToken : undefined,
+      accessToken,
     });
 
+    if (revokedAdminId) {
+      const { ip, userAgent } = auditContext(req);
+      await recordAudit({
+        action: "auth.logout",
+        outcome: "success",
+        actorId: revokedAdminId,
+        targetType: "admin",
+        targetId: revokedAdminId,
+        ip,
+        userAgent,
+      });
+    }
+
+    // Always cleared and always 200, whether or not a session matched, so the
+    // response says nothing about the tokens that were sent.
     res.clearCookie(COOKIE_NAME, REFRESH_COOKIE_OPTIONS);
     return res.json({ success: true });
   } catch (err) {

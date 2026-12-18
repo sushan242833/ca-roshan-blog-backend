@@ -72,6 +72,17 @@ describe("admin subscribers", () => {
       .expect(401);
   });
 
+  it("rejects a blank page parameter (unlike the post lists)", async () => {
+    const admin = await createAdmin();
+    const login = await loginAdmin(admin);
+
+    const response = await createTestRequest()
+      .get("/api/v1/admin/subscribers?page=")
+      .set("Authorization", `Bearer ${login.accessToken}`)
+      .expect(400);
+    assert.equal(response.body.success, false);
+  });
+
   it("returns a paginated subscriber list", async () => {
     const admin = await createAdmin();
     const login = await loginAdmin(admin);

@@ -86,16 +86,6 @@ export function maxUploadSizeForMimeType(mimeType: AllowedMimeType): number {
     : MAX_MEDIA_UPLOAD_SIZE_BYTES;
 }
 
-export function assertAllowedImageMimeType(
-  mimeType: string,
-): asserts mimeType is AllowedImageMimeType {
-  if (!isImageMimeType(mimeType)) {
-    throw new UnsupportedMediaTypeError(
-      "Only JPEG, PNG, and WEBP image uploads are allowed.",
-    );
-  }
-}
-
 export function assertAllowedMimeType(
   mimeType: string,
 ): asserts mimeType is AllowedMimeType {

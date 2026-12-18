@@ -19,6 +19,12 @@ import adminSubscriberRoutes from "@routes/admin-subscriber.routes";
 import adminFeaturedRoutes from "@routes/admin-featured.routes";
 import mediaRoutes from "@modules/media/media.routes";
 import contactRoutes from "@routes/contact.routes";
+import noticeRoutes from "@modules/notices/notice.routes";
+import adminNoticeRoutes from "@modules/notices/admin-notice.routes";
+import {
+  adminNoticeAuthorityRoutes,
+  noticeAuthorityRoutes,
+} from "@modules/notices/notice-authority.routes";
 import errorMiddleware from "@middleware/error.middleware";
 import { EmptyRequestBody, EmptyRequestParams } from "@app-types/http.requests";
 import { setupSwagger } from "@config/swagger";
@@ -114,12 +120,36 @@ const searchLimiter = rateLimit({
 // registered above, so images are never rate limited.
 app.use("/api/v1", generalLimiter);
 app.use("/api/v1/posts", searchLimiter);
+if (env.FEATURE_FLAG_NOTICES) {
+  app.use("/api/v1/notices", searchLimiter);
+}
 app.use("/api/v1/auth/login", loginLimiter);
 
+// Temporary TRUST_PROXY check (DEBUG_TRUST_PROXY=1). Logs what Express
+// resolved as the client IP next to the raw X-Forwarded-For chain, at most once
+// a minute so a platform health check cannot flood the logs.
+const TRUST_PROXY_LOG_INTERVAL_MS = 60 * 1000;
+let lastTrustProxyLogAt = 0;
+
+function logTrustProxyDiagnostic(req: Request): void {
+  const now = Date.now();
+  if (now - lastTrustProxyLogAt < TRUST_PROXY_LOG_INTERVAL_MS) return;
+  lastTrustProxyLogAt = now;
+  console.log("[trust-proxy]", {
+    trustProxy: env.TRUST_PROXY,
+    ip: req.ip,
+    ips: req.ips,
+    xForwardedFor: req.get("x-forwarded-for") ?? null,
+  });
+}
+
 const healthHandler = (
-  _req: Request<EmptyRequestParams, unknown, EmptyRequestBody>,
+  req: Request<EmptyRequestParams, unknown, EmptyRequestBody>,
   res: Response,
 ) => {
+  if (env.DEBUG_TRUST_PROXY && req.originalUrl.startsWith("/api/v1/health")) {
+    logTrustProxyDiagnostic(req);
+  }
   return res.json({ success: true, message: "Server is running" });
 };
 
@@ -163,6 +193,14 @@ app.use("/api/v1/media", mediaRoutes);
 // an unmounted route 404s, so no live endpoint emails the owner while off.
 if (env.FEATURE_FLAG_CONTACT_PAGE) {
   app.use("/api/v1/contact", contactRoutes);
+}
+// Same gating approach: with the flag off every notice route is unmounted and
+// 404s, public and admin alike.
+if (env.FEATURE_FLAG_NOTICES) {
+  app.use("/api/v1/notices", noticeRoutes);
+  app.use("/api/v1/notice-authorities", noticeAuthorityRoutes);
+  app.use("/api/v1/admin/notices", adminNoticeRoutes);
+  app.use("/api/v1/admin/notice-authorities", adminNoticeAuthorityRoutes);
 }
 
 setupSwagger(app);

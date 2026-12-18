@@ -5,6 +5,10 @@ import postRepository, {
   PostRepository,
   escapeLikePattern,
 } from "@repositories/post.repository";
+import noticeRepository, {
+  NoticeRepository,
+} from "@modules/notices/notice.repository";
+import { NoticeStatus } from "@modules/notices/notice.model";
 import { MediaAttributes } from "./media.model";
 
 // How a post points at a media item. A single post can use one file in more
@@ -21,11 +25,26 @@ export interface MediaUsagePostReference {
   usedAs: MediaUsageRole[];
 }
 
+// How a notice points at a media item: as its main file, as one of its
+// attachments, or embedded in its text body.
+export type MediaUsageNoticeRole = "file" | "attachment" | "content";
+
+export interface MediaUsageNoticeReference {
+  noticeId: string;
+  title: string;
+  slug: string;
+  status: NoticeStatus;
+  /** Soft-deleted notice, still restorable — so it still holds onto the file. */
+  trashed: boolean;
+  usedAs: MediaUsageNoticeRole[];
+}
+
 export interface MediaUsage {
   inUse: boolean;
   posts: MediaUsagePostReference[];
   /** The author profile picture rendered on the byline and About page. */
   usedByAuthorAvatar: boolean;
+  notices: MediaUsageNoticeReference[];
 }
 
 type MediaUsageTarget = Pick<MediaAttributes, "id" | "fileName" | "url">;
@@ -71,16 +90,23 @@ function extractUuids(value: string | null | undefined): string[] {
 }
 
 export class MediaUsageService {
-  constructor(private readonly posts: PostRepository = postRepository) {}
+  constructor(
+    private readonly posts: PostRepository = postRepository,
+    private readonly notices: NoticeRepository = noticeRepository,
+  ) {}
 
-  // Two queries for the entire library: the featured-image keys and the set of
-  // file-name UUIDs referenced from post bodies, PDF links, and the author
-  // avatar. A media row is used when it matches either.
+  // A fixed handful of queries for the entire library, however many files it
+  // holds: the featured-image keys, the file-name UUIDs referenced from post
+  // bodies, PDF links and the author avatar, and every media id or embedded
+  // UUID a notice (live or trashed) references. A media row is used when it
+  // matches any of them.
   async buildIndex(): Promise<MediaUsageIndex> {
-    const [postKeys, admins] = await Promise.all([
+    const [postKeys, admins, noticeKeyList] = await Promise.all([
       this.posts.findReferencedMediaKeys(),
       Admin.findAll({ attributes: ["avatarUrl"], raw: true }),
+      this.notices.findReferencedMediaKeys(),
     ]);
+    const noticeKeys = new Set(noticeKeyList);
 
     const featuredImageIds = new Set(postKeys.featuredImageIds);
     const referencedFiles = new Set(postKeys.fileNameTokens);
@@ -93,19 +119,21 @@ export class MediaUsageService {
     return {
       isUsed: (media) =>
         featuredImageIds.has(media.id) ||
+        noticeKeys.has(media.id.toLowerCase()) ||
         // Both the stored file name and the URL are scanned so the lookup does
-        // not depend on which of the two a post embedded.
-        extractUuids(`${media.fileName} ${media.url}`).some((uuid) =>
-          referencedFiles.has(uuid),
+        // not depend on which of the two a post or notice embedded.
+        extractUuids(`${media.fileName} ${media.url}`).some(
+          (uuid) => referencedFiles.has(uuid) || noticeKeys.has(uuid),
         ),
     };
   }
 
   async find(media: MediaUsageTarget): Promise<MediaUsage> {
     const tokens = mediaMatchTokens(media);
-    const [referencingPosts, avatarCount] = await Promise.all([
+    const [referencingPosts, avatarCount, referencingNotices] = await Promise.all([
       this.posts.findPostsReferencingMedia(media.id, tokens),
       this.countAdminsUsingMedia(tokens),
+      this.notices.findNoticesReferencingMedia(media.id, tokens),
     ]);
 
     const posts = referencingPosts.map<MediaUsagePostReference>((post) => {
@@ -133,10 +161,26 @@ export class MediaUsageService {
       };
     });
 
+    const notices = referencingNotices.map<MediaUsageNoticeReference>((row) => {
+      const usedAs: MediaUsageNoticeRole[] = [];
+      if (row.used_as_file) usedAs.push("file");
+      if (row.used_as_attachment) usedAs.push("attachment");
+      if (row.used_in_content) usedAs.push("content");
+      return {
+        noticeId: row.id,
+        title: row.title,
+        slug: row.slug,
+        status: row.status,
+        trashed: Boolean(row.deleted_at),
+        usedAs,
+      };
+    });
+
     return {
-      inUse: posts.length > 0 || avatarCount > 0,
+      inUse: posts.length > 0 || avatarCount > 0 || notices.length > 0,
       posts,
       usedByAuthorAvatar: avatarCount > 0,
+      notices,
     };
   }
 
@@ -176,6 +220,19 @@ export function describeMediaUsage(usage: MediaUsage): string {
     );
   }
 
+  if (usage.notices.length > 0) {
+    const listed = usage.notices
+      .slice(0, MAX_LISTED_POSTS)
+      .map((notice) => `“${notice.title}” (${describeNoticeState(notice)})`)
+      .join(", ");
+    const remaining = usage.notices.length - MAX_LISTED_POSTS;
+    const suffix = remaining > 0 ? `, and ${remaining} more` : "";
+
+    parts.push(
+      `${usage.notices.length} ${usage.notices.length === 1 ? "notice" : "notices"}: ${listed}${suffix}`,
+    );
+  }
+
   if (usage.usedByAuthorAvatar) {
     parts.push("the author profile picture");
   }
@@ -190,6 +247,13 @@ function describePostState(post: MediaUsagePostReference): string {
     return "trashed";
   }
   return post.status.toLowerCase();
+}
+
+function describeNoticeState(notice: MediaUsageNoticeReference): string {
+  if (notice.trashed) {
+    return "trashed";
+  }
+  return notice.status.toLowerCase();
 }
 
 const mediaUsageService = new MediaUsageService();

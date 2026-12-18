@@ -13,57 +13,31 @@ import {
   UpdatePostRequest,
 } from "@app-types/http.requests";
 import { auditContext, recordAudit } from "@utils/audit";
+import {
+  MAX_LIMIT,
+  RequestQuery,
+  getQueryString,
+  getPositiveIntegerQuery as readPositiveInteger,
+} from "@utils/query-params";
 
 const DEFAULT_PUBLIC_LIMIT = 10;
 const DEFAULT_ADMIN_LIMIT = 20;
-const MAX_LIMIT = 100;
 const MAX_PAGE = 1000;
 // The home page shows at most six featured posts (one per slot).
 const MAX_FEATURED_LIMIT = 6;
 
-type RequestQuery = Request<
-  EmptyRequestParams,
-  unknown,
-  EmptyRequestBody
->["query"];
-
-function getQueryString(value: RequestQuery[string]): string | undefined {
-  if (typeof value === "string") {
-    return value;
-  }
-
-  if (Array.isArray(value) && typeof value[0] === "string") {
-    return value[0];
-  }
-
-  return undefined;
-}
-
-function getSearchQuery(req: { query: RequestQuery }): string | undefined {
-  return getQueryString(req.query.search) ?? getQueryString(req.query.q);
-}
-
+// Post lists have always treated a blank ?page= / ?limit= as absent.
 function getPositiveIntegerQuery(
   req: { query: RequestQuery },
   field: string,
   fallback: number,
   max?: number,
 ): number {
-  const rawValue = getQueryString(req.query[field]);
-  // An empty or whitespace-only value (e.g. ?page= from a frontend that always
-  // emits the param) is treated as absent rather than Number("") === 0.
-  if (typeof rawValue === "undefined" || rawValue.trim() === "") {
-    return fallback;
-  }
+  return readPositiveInteger(req, field, fallback, { max, blankIsAbsent: true });
+}
 
-  const parsed = Number(rawValue);
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    throw new ValidationError([
-      { field, message: `${field} must be a positive integer.` },
-    ]);
-  }
-
-  return typeof max === "number" ? Math.min(parsed, max) : parsed;
+function getSearchQuery(req: { query: RequestQuery }): string | undefined {
+  return getQueryString(req.query.search) ?? getQueryString(req.query.q);
 }
 
 function getBooleanQuery(
