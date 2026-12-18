@@ -122,8 +122,19 @@ export const noticeSchemas: SchemaCollection = {
       { $ref: "#/components/schemas/NoticeSummary" },
       {
         type: "object",
-        required: ["content", "media", "attachments"],
+        required: ["metaTitle", "metaDescription", "content", "media", "attachments"],
         properties: {
+          metaTitle: {
+            type: "string",
+            nullable: true,
+            description: "SEO title for the shared link. Null: the page uses the notice title.",
+          },
+          metaDescription: {
+            type: "string",
+            nullable: true,
+            description:
+              "SEO description. Null: the page uses the summary, else the release date and authority.",
+          },
           content: {
             type: "string",
             nullable: true,
@@ -299,6 +310,18 @@ export const noticeSchemas: SchemaCollection = {
         description: "Required for TEXT. Sanitised on save; must contain readable text.",
       },
       summary: { type: "string", maxLength: 500, nullable: true },
+      metaTitle: {
+        type: "string",
+        maxLength: 60,
+        nullable: true,
+        description: "Optional. Blank or null clears it (the page falls back to the title).",
+      },
+      metaDescription: {
+        type: "string",
+        maxLength: 160,
+        nullable: true,
+        description: "Optional. Blank or null clears it (the page falls back to the summary).",
+      },
       authorityId: { type: "string", format: "uuid" },
       referenceNo: { type: "string", maxLength: 100, nullable: true },
       releasedOn: {
@@ -342,6 +365,18 @@ export const noticeSchemas: SchemaCollection = {
       mediaId: { type: "string", format: "uuid", nullable: true },
       content: { type: "string", nullable: true },
       summary: { type: "string", maxLength: 500, nullable: true },
+      metaTitle: {
+        type: "string",
+        maxLength: 60,
+        nullable: true,
+        description: "Optional. Blank or null clears it (the page falls back to the title).",
+      },
+      metaDescription: {
+        type: "string",
+        maxLength: 160,
+        nullable: true,
+        description: "Optional. Blank or null clears it (the page falls back to the summary).",
+      },
       authorityId: { type: "string", format: "uuid" },
       referenceNo: { type: "string", maxLength: 100, nullable: true },
       releasedOn: dateOnly,

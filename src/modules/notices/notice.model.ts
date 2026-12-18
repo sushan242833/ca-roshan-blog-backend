@@ -42,6 +42,10 @@ export interface NoticeAttributes {
   mediaId: string | null;
   content: string | null;
   summary: string | null;
+  /** SEO override for the shared link; null falls back to the title. */
+  metaTitle: string | null;
+  /** SEO override; null falls back to the summary or the release line. */
+  metaDescription: string | null;
   authorityId: string;
   referenceNo: string | null;
   /** "YYYY-MM-DD": the date the issuing body released it. */
@@ -67,6 +71,8 @@ export type NoticeCreationAttributes = Optional<
   | "mediaId"
   | "content"
   | "summary"
+  | "metaTitle"
+  | "metaDescription"
   | "referenceNo"
   | "postedAt"
   | "firstPublishedAt"
@@ -118,6 +124,14 @@ export class Notice extends Model<NoticeAttributes, NoticeCreationAttributes> {
   @AllowNull(true)
   @Column({ type: DataType.STRING(500) })
   summary!: string | null;
+
+  @AllowNull(true)
+  @Column({ type: DataType.STRING(60), field: "meta_title" })
+  metaTitle!: string | null;
+
+  @AllowNull(true)
+  @Column({ type: DataType.STRING(160), field: "meta_description" })
+  metaDescription!: string | null;
 
   @ForeignKey(() => NoticeAuthority)
   @AllowNull(false)
