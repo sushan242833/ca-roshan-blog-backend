@@ -221,6 +221,50 @@ export const postPaths: PathCollection = {
       }
     }
   },
+  "/api/v1/posts/admin/trash": {
+    "get": {
+      "tags": ["Posts"],
+      "summary": "Trashed posts",
+      "description": "Soft-deleted posts, most recently deleted first. Requires admin authentication.",
+      "parameters": [
+        { "$ref": "#/components/parameters/PageQueryParam" },
+        { "$ref": "#/components/parameters/LimitQueryParam" }
+      ],
+      "responses": {
+        "200": {
+          "description": "Trashed posts fetched successfully.",
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TrashedPostListResponse" }
+            }
+          }
+        },
+        "400": { "$ref": "#/components/responses/ValidationError" },
+        "401": { "$ref": "#/components/responses/UnauthorizedError" }
+      }
+    }
+  },
+  "/api/v1/posts/{id}/permanent": {
+    "delete": {
+      "tags": ["Posts"],
+      "summary": "Delete post permanently",
+      "description": "Removes a post that is already in the Trash, with its category, tag, chapter and newsletter-log rows. Media files are kept and can then be deleted from the Media Library if nothing else uses them. Requires admin authentication.",
+      "parameters": [{ "$ref": "#/components/parameters/IdPathParam" }],
+      "responses": {
+        "200": {
+          "description": "Post deleted permanently.",
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/DeletePostResponse" }
+            }
+          }
+        },
+        "401": { "$ref": "#/components/responses/UnauthorizedError" },
+        "404": { "$ref": "#/components/responses/NotFoundError" },
+        "409": { "$ref": "#/components/responses/ConflictError" }
+      }
+    }
+  },
   "/api/v1/posts/admin/list": {
     "get": {
       "tags": [

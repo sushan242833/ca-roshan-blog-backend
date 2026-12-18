@@ -263,6 +263,49 @@ export function toPublicNoticeDetailQuery(query: Query): PublicNoticeDetailQuery
   return { sort: parseSort(query.sort), filters: parsePublicFilters(query) };
 }
 
+export interface NoticeTrashQuery {
+  page: number;
+  limit: number;
+}
+
+export function toNoticeTrashQuery(query: Query): NoticeTrashQuery {
+  return {
+    page: positiveInt(query.page, 1),
+    limit: positiveInt(query.limit, NOTICE_DEFAULT_PAGE_SIZE),
+  };
+}
+
+// One row of the admin Trash.
+export interface TrashedNoticeResponse {
+  id: string;
+  title: string;
+  slug: string;
+  status: NoticeStatus;
+  format: NoticeFormat;
+  authority: { id: string; name: string; shortName: string; deleted: boolean } | null;
+  deletedAt: string;
+}
+
+export function toTrashedNoticeResponse(notice: Notice): TrashedNoticeResponse {
+  const authority = notice.authority;
+  return {
+    id: notice.id,
+    title: notice.title,
+    slug: notice.slug,
+    status: notice.status,
+    format: notice.format,
+    authority: authority
+      ? {
+          id: authority.id,
+          name: authority.name,
+          shortName: authority.shortName,
+          deleted: Boolean(authority.deletedAt),
+        }
+      : null,
+    deletedAt: (notice.deletedAt as Date).toISOString(),
+  };
+}
+
 export function toAdminNoticeListQuery(query: Query): AdminNoticeListQuery {
   const tab = firstString(query.tab);
   return {

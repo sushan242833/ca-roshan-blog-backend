@@ -8,6 +8,8 @@ export type AuditAction =
   | "auth.logout"
   | "auth.password_change"
   | "post.delete"
+  | "post.restore"
+  | "post.permanent_delete"
   | "post.publish"
   | "post.preview_token"
   | "post.featured_slots"
@@ -15,6 +17,8 @@ export type AuditAction =
   | "notice.publish"
   | "notice.pin"
   | "notice.delete"
+  | "notice.restore"
+  | "notice.permanent_delete"
   | "subscribers.export";
 
 export type AuditOutcome = "success" | "failure";

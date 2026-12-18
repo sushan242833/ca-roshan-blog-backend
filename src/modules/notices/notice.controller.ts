@@ -23,6 +23,8 @@ import {
   toPublicNoticeListQuery,
   toUpdateNoticeAuthorityDto,
   toUpdateNoticeDto,
+  toNoticeTrashQuery,
+  toTrashedNoticeResponse,
 } from "./notice.dto";
 
 type AnyRequest<P extends ParamsDictionary = ParamsDictionary> = Request<
@@ -227,6 +229,54 @@ export async function deleteNotice(
   try {
     await noticeService.delete(req.params.id);
     await audit(req, "notice.delete", req.params.id);
+    return res.status(204).send();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function listTrashedNotices(
+  req: AnyRequest,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const trashQuery = toNoticeTrashQuery(query(req));
+    const result = await noticeService.listTrashed(trashQuery.page, trashQuery.limit);
+    return res.json({
+      success: true,
+      data: {
+        items: result.items.map(toTrashedNoticeResponse),
+        pagination: paginationMeta(trashQuery.page, trashQuery.limit, result.total),
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function restoreNotice(
+  req: AnyRequest<IdRequestParams>,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const notice = await noticeService.restore(req.params.id);
+    await audit(req, "notice.restore", req.params.id);
+    return res.json({ success: true, data: toAdminNoticeDetailResponse(notice) });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function permanentlyDeleteNotice(
+  req: AnyRequest<IdRequestParams>,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    await noticeService.permanentlyDelete(req.params.id);
+    await audit(req, "notice.permanent_delete", req.params.id);
     return res.status(204).send();
   } catch (err) {
     return next(err);

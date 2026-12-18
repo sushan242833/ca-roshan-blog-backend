@@ -152,6 +152,54 @@ export const noticePaths: PathCollection = {
       },
     },
   },
+  "/api/v1/admin/notices/trash": {
+    get: {
+      tags: [TAG],
+      summary: "Trashed notices",
+      description: "Soft-deleted notices, most recently deleted first.",
+      parameters: [
+        { $ref: "#/components/parameters/PageQueryParam" },
+        { $ref: "#/components/parameters/LimitQueryParam" },
+      ],
+      responses: {
+        200: ok("Trashed notices fetched.", "#/components/schemas/TrashedNoticeListResponse"),
+        400: validation,
+        401: unauthorized,
+      },
+    },
+  },
+  "/api/v1/admin/notices/{id}/restore": {
+    post: {
+      tags: [TAG],
+      summary: "Restore a notice from the Trash",
+      description:
+        "Brings the notice back with its previous status, unpinned. If a live notice took its slug meanwhile, it gets a new one. Refused when its issuing authority has been deleted. A live notice is returned unchanged.",
+      parameters: [idParam],
+      responses: {
+        200: ok("Notice restored.", "#/components/schemas/AdminNoticeDetailResponse"),
+        400: validation,
+        401: unauthorized,
+        404: notFound,
+        409: conflict,
+      },
+    },
+  },
+  "/api/v1/admin/notices/{id}/permanent": {
+    delete: {
+      tags: [TAG],
+      summary: "Delete a notice permanently",
+      description:
+        "Removes a notice that is already in the Trash, with its attachment rows. Media files are kept and can then be deleted from the Media Library if nothing else uses them.",
+      parameters: [idParam],
+      responses: {
+        204: { description: "Notice deleted permanently." },
+        400: validation,
+        401: unauthorized,
+        404: notFound,
+        409: conflict,
+      },
+    },
+  },
   "/api/v1/admin/notices/{id}": {
     get: {
       tags: [TAG],

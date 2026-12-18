@@ -12,6 +12,7 @@ import {
 import { UpdatePostDto } from "@dto/update-post.dto";
 import { FEATURED_SLOT_COUNT } from "@dto/featured-posts.dto";
 import {
+  ConflictError,
   InternalServerError,
   NotFoundError,
   UnauthorizedError,
@@ -224,6 +225,16 @@ function validateSeo(
   if (errors.length > 0) {
     throw new ValidationError(errors);
   }
+}
+
+
+// One row of the admin Trash.
+export interface TrashedPostResponse {
+  id: string;
+  title: string;
+  slug: string;
+  status: PostStatus;
+  deletedAt: string;
 }
 
 export class PostService {
@@ -540,6 +551,45 @@ export class PostService {
       // let another post take it, and restoring would then surface two.
       await this.repository.clearFeaturedPosition(post.id, transaction);
       await this.repository.softDelete(post, transaction);
+    });
+  }
+
+  async listTrashed(
+    page: number,
+    limit: number,
+  ): Promise<PaginatedResponse<TrashedPostResponse>> {
+    const { rows, count } = await this.repository.listTrashed(page, limit);
+    return paginate(
+      rows.map((post) => ({
+        id: post.id,
+        title: post.title,
+        slug: post.slug,
+        status: post.status,
+        deletedAt: (post.deletedAt as Date).toISOString(),
+      })),
+      count,
+      page,
+      limit,
+    );
+  }
+
+  // Only a post already in the Trash can be deleted for good, so a single
+  // misclick on a live post can never destroy it.
+  async permanentlyDelete(postId: string): Promise<void> {
+    await this.repository.transaction(async (transaction) => {
+      const post = await this.repository.findById(postId, {
+        transaction,
+        includeDeleted: true,
+      });
+      if (!post) {
+        throw new NotFoundError("Post not found.");
+      }
+      if (!post.deletedAt) {
+        throw new ConflictError(
+          "Only a post in the Trash can be deleted permanently. Move it to the Trash first.",
+        );
+      }
+      await this.repository.hardDelete(post, transaction);
     });
   }
 
