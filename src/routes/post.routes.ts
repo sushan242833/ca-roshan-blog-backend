@@ -41,6 +41,11 @@ router.get<EmptyRequestParams, unknown, EmptyRequestBody>(
   authMiddleware,
   controller.getDashboardStats,
 );
+router.get<EmptyRequestParams, unknown, EmptyRequestBody>(
+  "/admin/trash",
+  authMiddleware,
+  controller.listTrashedPosts,
+);
 // Registered after the literal /admin/* routes (which win by order) and
 // before the GET /:slug catch-all.
 router.get<IdRequestParams, unknown, EmptyRequestBody>(
@@ -79,6 +84,12 @@ router.post<IdRequestParams, unknown, EmptyRequestBody>(
   authMiddleware,
   validatePostIdParam,
   controller.archivePost,
+);
+router.delete<IdRequestParams, unknown, EmptyRequestBody>(
+  "/:id/permanent",
+  authMiddleware,
+  validatePostIdParam,
+  controller.permanentlyDeletePost,
 );
 router.post<IdRequestParams, unknown, EmptyRequestBody>(
   "/:id/restore",

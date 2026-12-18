@@ -272,6 +272,54 @@ export const noticeSchemas: SchemaCollection = {
       },
     },
   },
+  TrashedNotice: {
+    type: "object",
+    required: ["id", "title", "slug", "status", "format", "authority", "deletedAt"],
+    properties: {
+      id: { type: "string", format: "uuid" },
+      title: { type: "string" },
+      slug: { type: "string" },
+      status: {
+        type: "string",
+        enum: ["DRAFT", "PUBLISHED", "ARCHIVED"],
+        description: "Status the notice had when it was deleted; a restore keeps it.",
+      },
+      format: { type: "string", enum: ["PDF", "IMAGE", "TEXT"] },
+      authority: {
+        type: "object",
+        nullable: true,
+        required: ["id", "name", "shortName", "deleted"],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          name: { type: "string" },
+          shortName: { type: "string" },
+          deleted: {
+            type: "boolean",
+            description: "The authority was deleted since; the notice cannot be restored.",
+          },
+        },
+      },
+      deletedAt: { type: "string", format: "date-time" },
+    },
+  },
+  TrashedNoticeListResponse: {
+    type: "object",
+    required: ["success", "data"],
+    properties: {
+      success: { type: "boolean", example: true },
+      data: {
+        type: "object",
+        required: ["items", "pagination"],
+        properties: {
+          items: {
+            type: "array",
+            items: { $ref: "#/components/schemas/TrashedNotice" },
+          },
+          pagination: { $ref: "#/components/schemas/NoticePagination" },
+        },
+      },
+    },
+  },
   AdminNoticeDetailResponse: envelope("#/components/schemas/AdminNoticeDetail"),
   NoticeStatsResponse: {
     type: "object",

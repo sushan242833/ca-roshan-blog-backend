@@ -6,6 +6,9 @@ import {
   getAdminNotice,
   getAdminNoticeStats,
   listAdminNotices,
+  listTrashedNotices,
+  permanentlyDeleteNotice,
+  restoreNotice,
   pinNotice,
   unpinNotice,
   updateNotice,
@@ -14,6 +17,7 @@ import {
   validateAdminNoticeListQuery,
   validateCreateNotice,
   validateIdParam,
+  validateNoticeTrashQuery,
   validatePinNotice,
   validateUpdateNotice,
 } from "./notice.validation";
@@ -26,10 +30,14 @@ router.use(authMiddleware);
 
 router.get("/", validateAdminNoticeListQuery, listAdminNotices);
 router.get("/stats", getAdminNoticeStats);
+// Literal path, so it must stay above GET /:id.
+router.get("/trash", validateNoticeTrashQuery, listTrashedNotices);
 router.get("/:id", validateIdParam, getAdminNotice);
 router.post("/", validateCreateNotice, createNotice);
 router.patch("/:id", validateIdParam, validateUpdateNotice, updateNotice);
 router.delete("/:id", validateIdParam, deleteNotice);
+router.post("/:id/restore", validateIdParam, restoreNotice);
+router.delete("/:id/permanent", validateIdParam, permanentlyDeleteNotice);
 router.post("/:id/pin", validateIdParam, validatePinNotice, pinNotice);
 router.delete("/:id/pin", validateIdParam, unpinNotice);
 

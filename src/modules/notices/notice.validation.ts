@@ -406,6 +406,11 @@ export const validatePublicNoticeDetailQuery = queryValidator((query, errors) =>
   checkPublicFilters(query, errors);
 });
 
+export const validateNoticeTrashQuery = queryValidator((query, errors) => {
+  checkQueryInt(query, "page", null, errors);
+  checkQueryInt(query, "limit", NOTICE_MAX_PAGE_SIZE, errors);
+});
+
 export const validateAdminNoticeListQuery = queryValidator((query, errors) => {
   checkQueryInt(query, "page", null, errors);
   checkQueryInt(query, "limit", NOTICE_MAX_PAGE_SIZE, errors);

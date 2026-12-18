@@ -483,6 +483,41 @@ export const postSchemas: SchemaCollection = {
       },
     },
   },
+  TrashedPost: {
+    type: "object",
+    required: ["id", "title", "slug", "status", "deletedAt"],
+    properties: {
+      id: { type: "string", format: "uuid" },
+      title: { type: "string", example: "Understanding VAT changes" },
+      slug: { type: "string", example: "understanding-vat-changes" },
+      status: {
+        $ref: "#/components/schemas/PostStatus",
+        description: "Status the post had when it was deleted; a restore keeps it.",
+      },
+      deletedAt: { type: "string", format: "date-time" },
+    },
+  },
+  TrashedPostListResponse: {
+    type: "object",
+    required: ["success", "data"],
+    properties: {
+      success: { type: "boolean", example: true },
+      data: {
+        allOf: [
+          { $ref: "#/components/schemas/PaginatedResponse" },
+          {
+            type: "object",
+            properties: {
+              items: {
+                type: "array",
+                items: { $ref: "#/components/schemas/TrashedPost" },
+              },
+            },
+          },
+        ],
+      },
+    },
+  },
   DeletePostResponse: {
     type: "object",
     required: ["success"],
