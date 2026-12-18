@@ -12,6 +12,8 @@ import {
   NOTICE_MAX_PAGE_SIZE,
   NOTICE_REFERENCE_NO_MAX,
   NOTICE_SUMMARY_MAX,
+  NOTICE_META_TITLE_MAX,
+  NOTICE_META_DESCRIPTION_MAX,
   NOTICE_TITLE_MAX,
 } from "./notice.dto";
 import { NOTICE_ADMIN_TABS, NOTICE_SORTS } from "./notice.repository";
@@ -176,6 +178,16 @@ function checkNoticeBody(body: Body, isCreate: boolean): ValidationIssue[] {
     required: false,
     nullable: true,
     max: NOTICE_SUMMARY_MAX,
+  });
+  checkString(body, "metaTitle", errors, {
+    required: false,
+    nullable: true,
+    max: NOTICE_META_TITLE_MAX,
+  });
+  checkString(body, "metaDescription", errors, {
+    required: false,
+    nullable: true,
+    max: NOTICE_META_DESCRIPTION_MAX,
   });
   checkUuid(body, "authorityId", errors, { required: isCreate, nullable: false });
   checkString(body, "referenceNo", errors, {

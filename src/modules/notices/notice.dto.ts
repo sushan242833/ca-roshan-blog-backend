@@ -21,6 +21,9 @@ import {
 
 export const NOTICE_TITLE_MAX = 300;
 export const NOTICE_SUMMARY_MAX = 500;
+// Same limits as a post's meta title / description.
+export const NOTICE_META_TITLE_MAX = 60;
+export const NOTICE_META_DESCRIPTION_MAX = 160;
 export const NOTICE_REFERENCE_NO_MAX = 100;
 export const NOTICE_MAX_ATTACHMENTS = 5;
 export const NOTICE_DEFAULT_PAGE_SIZE = 10;
@@ -46,6 +49,8 @@ export interface CreateNoticeDto {
   mediaId?: string | null;
   content?: string | null;
   summary?: string | null;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
   authorityId: string;
   referenceNo?: string | null;
   releasedOn: string;
@@ -141,6 +146,13 @@ function toUpdateNoticeDtoInternal(body: Body): UpdateNoticeDto {
 
   const summary = optionalText(body, "summary");
   if (summary !== undefined) dto.summary = summary;
+
+  // Blank means "no override": stored as null so the page uses its fallback.
+  const metaTitle = optionalText(body, "metaTitle");
+  if (metaTitle !== undefined) dto.metaTitle = metaTitle;
+
+  const metaDescription = optionalText(body, "metaDescription");
+  if (metaDescription !== undefined) dto.metaDescription = metaDescription;
 
   const referenceNo = optionalText(body, "referenceNo");
   if (referenceNo !== undefined) dto.referenceNo = referenceNo;
@@ -303,6 +315,8 @@ export interface NoticeSummaryResponse {
 }
 
 export interface NoticeDetailResponse extends NoticeSummaryResponse {
+  metaTitle: string | null;
+  metaDescription: string | null;
   content: string | null;
   media: NoticeMediaResponse | null;
   attachments: NoticeMediaResponse[];
@@ -395,6 +409,8 @@ export function toNoticeSummaryResponse(notice: Notice): NoticeSummaryResponse {
 export function toNoticeDetailResponse(notice: Notice): NoticeDetailResponse {
   return {
     ...toNoticeSummaryResponse(notice),
+    metaTitle: notice.metaTitle ?? null,
+    metaDescription: notice.metaDescription ?? null,
     content: notice.format === NoticeFormat.TEXT ? notice.content : null,
     media: notice.media ? toNoticeMediaResponse(notice.media) : null,
     attachments: (notice.attachments ?? [])

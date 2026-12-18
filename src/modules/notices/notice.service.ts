@@ -216,6 +216,8 @@ export class NoticeService {
           mediaId: payload.mediaId,
           content: payload.content,
           summary: dto.summary ?? null,
+          metaTitle: dto.metaTitle ?? null,
+          metaDescription: dto.metaDescription ?? null,
           authorityId: dto.authorityId,
           referenceNo: dto.referenceNo ?? null,
           releasedOn: dto.releasedOn,
@@ -337,6 +339,8 @@ export class NoticeService {
       notice.mediaId = payload.mediaId;
       notice.content = payload.content;
       if (dto.summary !== undefined) notice.summary = dto.summary;
+      if (dto.metaTitle !== undefined) notice.metaTitle = dto.metaTitle;
+      if (dto.metaDescription !== undefined) notice.metaDescription = dto.metaDescription;
       if (dto.authorityId !== undefined) notice.authorityId = dto.authorityId;
       if (dto.referenceNo !== undefined) notice.referenceNo = dto.referenceNo;
       if (dto.archiveAfter !== undefined) notice.archiveAfter = dto.archiveAfter;
