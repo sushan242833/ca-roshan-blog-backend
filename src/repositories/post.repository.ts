@@ -866,6 +866,31 @@ export class PostRepository {
     await post.restore({ transaction });
   }
 
+  // The Trash: soft-deleted posts only, most recently deleted first.
+  async listTrashed(
+    page: number,
+    limit: number,
+  ): Promise<{ rows: Post[]; count: number }> {
+    return Post.findAndCountAll({
+      attributes: ["id", "title", "slug", "status", "deletedAt"],
+      where: { deletedAt: { [Op.ne]: null } },
+      paranoid: false,
+      order: [
+        ["deletedAt", "DESC"],
+        ["id", "DESC"],
+      ],
+      limit,
+      offset: (page - 1) * limit,
+    });
+  }
+
+  // Removes the row for good. Its category, tag, chapter and newsletter-log
+  // rows go with it (ON DELETE CASCADE); media rows are untouched, and become
+  // free to delete from the Media Library once nothing else uses them.
+  async hardDelete(post: Post, transaction: Transaction): Promise<void> {
+    await post.destroy({ transaction, force: true });
+  }
+
   // Everything the posts table points at, as two round trips rather than one
   // usage lookup per media row — this is what lets the media library flag every
   // card as in-use in a single request. The UUIDs embedded in post bodies are

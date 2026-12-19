@@ -140,6 +140,47 @@ export async function deletePost(
   }
 }
 
+export async function listTrashedPosts(
+  req: Request<EmptyRequestParams, unknown, EmptyRequestBody>,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const result = await postService.listTrashed(
+      getPositiveIntegerQuery(req, "page", 1, MAX_PAGE),
+      getPositiveIntegerQuery(req, "limit", DEFAULT_ADMIN_LIMIT, MAX_LIMIT),
+    );
+    return res.json({ success: true, data: result });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function permanentlyDeletePost(
+  req: Request<IdRequestParams, unknown, EmptyRequestBody>,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    await postService.permanentlyDelete(req.params.id);
+
+    const { ip, userAgent } = auditContext(req);
+    await recordAudit({
+      action: "post.permanent_delete",
+      outcome: "success",
+      actorId: req.user?.id ?? null,
+      targetType: "post",
+      targetId: req.params.id,
+      ip,
+      userAgent,
+    });
+
+    return res.json({ success: true });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function restorePost(
   req: Request<IdRequestParams, unknown, EmptyRequestBody>,
   res: Response,
@@ -147,6 +188,18 @@ export async function restorePost(
 ) {
   try {
     const post = await postService.restore(req.params.id);
+
+    const { ip, userAgent } = auditContext(req);
+    await recordAudit({
+      action: "post.restore",
+      outcome: "success",
+      actorId: req.user?.id ?? null,
+      targetType: "post",
+      targetId: req.params.id,
+      ip,
+      userAgent,
+    });
+
     return res.json({ success: true, data: post });
   } catch (err) {
     return next(err);
@@ -362,6 +415,8 @@ export default {
   createPost,
   updatePost,
   deletePost,
+  listTrashedPosts,
+  permanentlyDeletePost,
   restorePost,
   publishPost,
   archivePost,

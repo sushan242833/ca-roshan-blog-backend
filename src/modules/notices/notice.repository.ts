@@ -322,6 +322,63 @@ export class NoticeRepository {
     await notice.destroy({ transaction });
   }
 
+  // The Trash: soft-deleted notices only, most recently deleted first. The
+  // authority is read even if it was deleted since, so the row can name it.
+  async listTrashed(
+    page: number,
+    limit: number,
+  ): Promise<{ rows: Notice[]; count: number }> {
+    return Notice.findAndCountAll({
+      attributes: ["id", "title", "slug", "status", "format", "deletedAt"],
+      where: { deletedAt: { [Op.ne]: null } },
+      include: [
+        {
+          model: NoticeAuthority,
+          as: "authority",
+          required: false,
+          paranoid: false,
+          attributes: ["id", "name", "shortName", "deletedAt"],
+        },
+      ],
+      paranoid: false,
+      order: [
+        ["deletedAt", "DESC"],
+        ["id", "DESC"],
+      ],
+      limit,
+      offset: (page - 1) * limit,
+    });
+  }
+
+  // Live or trashed, locked for the restore / permanent-delete that follows.
+  async findAnyByIdForUpdate(
+    id: string,
+    transaction: Transaction,
+  ): Promise<Notice | null> {
+    return Notice.findByPk(id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+      paranoid: false,
+    });
+  }
+
+  // paranoid: false so it reaches a trashed row, which a restore renames
+  // before it becomes live again.
+  async setSlug(id: string, slug: string, transaction: Transaction): Promise<void> {
+    await Notice.update({ slug }, { where: { id }, paranoid: false, transaction });
+  }
+
+  async restore(notice: Notice, transaction: Transaction): Promise<void> {
+    await notice.restore({ transaction });
+  }
+
+  // Removes the row for good; its attachment rows go with it (ON DELETE
+  // CASCADE). Media rows are untouched, and become free to delete from the
+  // Media Library once nothing else uses them.
+  async hardDelete(notice: Notice, transaction: Transaction): Promise<void> {
+    await notice.destroy({ transaction, force: true });
+  }
+
   async findByIdForUpdate(
     id: string,
     transaction: Transaction,

@@ -22,7 +22,12 @@ import {
   PublicNoticeListQuery,
   UpdateNoticeDto,
 } from "./notice.dto";
-import { NotFoundError, ValidationError, ValidationIssue } from "./notice.errors";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+  ValidationIssue,
+} from "./notice.errors";
 
 // Room left for a "-NN" suffix inside the 320-character column. slugify()
 // already caps at 200, so this is belt and braces.
@@ -382,6 +387,63 @@ export class NoticeService {
     });
 
     return { notice: await this.getById(id), ...result };
+  }
+
+  async listTrashed(
+    page: number,
+    limit: number,
+  ): Promise<{ items: Notice[]; total: number }> {
+    const { rows, count } = await this.repository.listTrashed(page, limit);
+    return { items: rows, total: count };
+  }
+
+  // Brings a trashed notice back with its previous status; the pin cleared on
+  // delete stays cleared. A notice whose authority has since been deleted is
+  // refused, since every list joins on a live authority. If a live notice has
+  // taken its slug meanwhile, it gets a fresh one (the old links then point at
+  // that other notice, which owns the slug now).
+  async restore(id: string): Promise<Notice> {
+    await this.repository.transaction(async (transaction) => {
+      await this.repository.lockWrites(transaction);
+      const notice = await this.repository.findAnyByIdForUpdate(id, transaction);
+      if (!notice) {
+        throw new NotFoundError("Notice not found.");
+      }
+      if (!notice.deletedAt) {
+        return;
+      }
+      if (!(await this.authorities.findById(notice.authorityId, transaction))) {
+        throw new ConflictError(
+          "This notice's issuing authority has been deleted, so the notice cannot be restored.",
+        );
+      }
+      if (await this.repository.slugTaken(notice.slug, notice.id, transaction)) {
+        // Renamed while still trashed, so the partial unique index never sees
+        // two live rows with one slug.
+        const slug = await this.generateUniqueSlug(notice.title, notice.id, transaction);
+        await this.repository.setSlug(notice.id, slug, transaction);
+      }
+      await this.repository.restore(notice, transaction);
+    });
+    return this.getById(id);
+  }
+
+  // Only a notice already in the Trash can be deleted for good, so a single
+  // misclick on a live notice can never destroy it.
+  async permanentlyDelete(id: string): Promise<void> {
+    await this.repository.transaction(async (transaction) => {
+      await this.repository.lockWrites(transaction);
+      const notice = await this.repository.findAnyByIdForUpdate(id, transaction);
+      if (!notice) {
+        throw new NotFoundError("Notice not found.");
+      }
+      if (!notice.deletedAt) {
+        throw new ConflictError(
+          "Only a notice in the Trash can be deleted permanently. Move it to the Trash first.",
+        );
+      }
+      await this.repository.hardDelete(notice, transaction);
+    });
   }
 
   // R8: soft delete. The media file stays; the notice is unpinned so a trashed
