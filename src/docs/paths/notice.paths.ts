@@ -95,6 +95,13 @@ export const noticePaths: PathCollection = {
       summary: "List notice authorities",
       description: "Ordered by name, with Others last.",
       security: [],
+      parameters: [
+        query(
+          "hasNotices",
+          { type: "string", enum: ["true"] },
+          "Only authorities with at least one publicly visible notice.",
+        ),
+      ],
       responses: {
         200: ok("Authorities fetched.", "#/components/schemas/NoticeAuthorityListResponse"),
       },

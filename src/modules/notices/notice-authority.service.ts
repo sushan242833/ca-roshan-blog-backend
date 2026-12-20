@@ -31,8 +31,14 @@ export class NoticeAuthorityService {
     private readonly notices: NoticeRepository = noticeRepository,
   ) {}
 
-  async list(): Promise<NoticeAuthority[]> {
-    return this.repository.findAll();
+  // withPublicNotices: only authorities that have at least one publicly
+  // visible notice (the public filter chips hide empty ones).
+  async list(options: { withPublicNotices?: boolean } = {}): Promise<NoticeAuthority[]> {
+    const authorities = await this.repository.findAll();
+    if (!options.withPublicNotices) return authorities;
+
+    const used = new Set(await this.notices.findAuthorityIdsWithPublicNotices());
+    return authorities.filter((authority) => used.has(authority.id));
   }
 
   async create(dto: CreateNoticeAuthorityDto): Promise<NoticeAuthority> {

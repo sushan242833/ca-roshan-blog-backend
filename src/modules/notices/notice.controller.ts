@@ -114,12 +114,14 @@ export async function getPublicNotice(
 }
 
 export async function listNoticeAuthorities(
-  _req: AnyRequest,
+  req: AnyRequest,
   res: Response,
   next: NextFunction,
 ) {
   try {
-    const authorities = await noticeAuthorityService.list();
+    const authorities = await noticeAuthorityService.list({
+      withPublicNotices: req.query.hasNotices === "true",
+    });
     return res.json({
       success: true,
       data: authorities.map(toNoticeAuthorityResponse),
