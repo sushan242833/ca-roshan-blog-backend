@@ -568,6 +568,18 @@ export class NoticeRepository {
     return rows[0];
   }
 
+  // Authorities with at least one publicly visible notice, for the public
+  // filter chips. Raw SQL so the paranoid filter is written out explicitly.
+  async findAuthorityIdsWithPublicNotices(): Promise<string[]> {
+    const rows = await sequelize.query<{ id: string }>(
+      `SELECT DISTINCT ${column("authority_id")} AS id
+       FROM "notices" AS ${TABLE_ALIAS}
+       WHERE ${column("deleted_at")} IS NULL AND ${PUBLICLY_VISIBLE_SQL}`,
+      { type: QueryTypes.SELECT },
+    );
+    return rows.map((row) => row.id);
+  }
+
   async countByAuthority(authorityId: string): Promise<number> {
     return Notice.count({ where: { authorityId } });
   }
