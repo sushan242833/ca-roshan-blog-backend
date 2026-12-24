@@ -158,7 +158,7 @@ export const postSchemas: SchemaCollection = {
       locked: {
         type: "boolean",
         description:
-          "Detail responses only. True when content is a preview (at most 150 words and 25% of the article) because the post requires login. pdfUrl and pdfLabel are then null.",
+          "Detail responses only. True when content is a preview because the post requires login: whole blocks, at most 25% of the words for an article under 500 words, otherwise at most 150 words. pdfUrl and pdfLabel are then null.",
         example: false,
       },
       featuredPosition: {

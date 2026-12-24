@@ -5,10 +5,21 @@ import { env } from "@config/env";
 // response, the page source or a cached page. Signed-in readers get the full
 // text from the /api/v1/reader routes instead.
 
-// A preview is at most this many words, and never more than PREVIEW_MAX_SHARE
-// of the article, whichever is smaller.
+// How long a preview may be:
+// - an article of fewer than PREVIEW_SHORT_ARTICLE_WORDS words: PREVIEW_SHORT_SHARE
+//   of it, rounded down;
+// - PREVIEW_SHORT_ARTICLE_WORDS words or more: PREVIEW_MAX_WORDS.
 export const PREVIEW_MAX_WORDS = 150;
-export const PREVIEW_MAX_SHARE = 0.25;
+export const PREVIEW_SHORT_ARTICLE_WORDS = 500;
+export const PREVIEW_SHORT_SHARE = 0.25;
+
+/** The most words a preview of an article this long may show. */
+export function previewWordLimit(totalWords: number): number {
+  if (totalWords < PREVIEW_SHORT_ARTICLE_WORDS) {
+    return Math.floor(totalWords * PREVIEW_SHORT_SHARE);
+  }
+  return PREVIEW_MAX_WORDS;
+}
 
 /** Whether a post's locked parts must be withheld from public responses. */
 export function isLocked(post: { requiresLogin?: boolean | null }): boolean {
@@ -82,7 +93,15 @@ function decodeEntities(text: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&#(\d+);/g, (_, code: string) => fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) =>
+      fromCodePoint(parseInt(code, 16)),
+    )
     .replace(/&amp;/g, "&");
+}
+
+function fromCodePoint(code: number): string {
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : " ";
 }
 
 function escapeHtml(text: string): string {
@@ -93,14 +112,38 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function plainWords(html: string): string[] {
+// The visible text, split at whitespace. Tags are dropped, never counted.
+function plainTokens(html: string): string[] {
   return decodeEntities(html.replace(/<[^>]*>/g, " "))
     .split(/\s+/)
-    .filter((word) => word.length > 0);
+    .filter((token) => token.length > 0);
+}
+
+// A word has at least one letter or digit, in any script. Devanagari words
+// are letters plus vowel signs, so Nepali counts the same way as English. A
+// lone mark such as "।" (often written "छ ।"), "-" or "…" is not a word.
+const WORD_RE = /[\p{L}\p{N}]/u;
+
+function isWord(token: string): boolean {
+  return WORD_RE.test(token);
 }
 
 export function countWords(html: string): number {
-  return plainWords(html).length;
+  return plainTokens(html).filter(isWord).length;
+}
+
+// The visible text up to and including the limit-th word.
+function firstWords(html: string, limit: number): string {
+  const kept: string[] = [];
+  let count = 0;
+  for (const token of plainTokens(html)) {
+    if (isWord(token)) {
+      if (count === limit) break;
+      count += 1;
+    }
+    kept.push(token);
+  }
+  return kept.join(" ");
 }
 
 // A block that links to a file (the editor's PDF link block, or any link to a
@@ -112,16 +155,13 @@ function linksToFile(block: string): boolean {
 
 /**
  * The public preview of a locked article: whole top-level blocks from the
- * start, up to min(PREVIEW_MAX_WORDS, PREVIEW_MAX_SHARE of the article) words,
- * so the HTML stays valid. File links are skipped. When even the first block
+ * start, up to previewWordLimit() of the article's words (25% of an article
+ * under 500 words, otherwise 150), so the HTML stays valid. File links are skipped. When even the first block
  * is longer than the limit, the preview is that block's text cut to the limit
  * in a <p>, which loses its formatting but never shows too much.
  */
 export function buildPreviewHtml(html: string): string {
-  const limit = Math.min(
-    PREVIEW_MAX_WORDS,
-    Math.floor(countWords(html) * PREVIEW_MAX_SHARE),
-  );
+  const limit = previewWordLimit(countWords(html));
   if (limit <= 0) return "";
 
   const kept: string[] = [];
@@ -132,7 +172,7 @@ export function buildPreviewHtml(html: string): string {
     const words = countWords(block);
     if (used + words > limit) {
       if (kept.length === 0) {
-        const cut = plainWords(block).slice(0, limit).join(" ");
+        const cut = firstWords(block, limit);
         return cut ? `<p>${escapeHtml(cut)}…</p>` : "";
       }
       break;

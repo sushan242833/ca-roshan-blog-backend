@@ -9,7 +9,7 @@ import {
   PAGINATION_BYTE_THRESHOLD,
   regeneratePostChapters,
 } from "@services/post-chapter.service";
-import { PREVIEW_MAX_WORDS, countWords } from "@utils/locked-content";
+import { countWords, previewWordLimit } from "@utils/locked-content";
 import {
   createTestRequest,
   setupIntegrationTest,
@@ -173,7 +173,7 @@ describe("locked posts", () => {
       assert.ok(responses.search.includes(s.short.slug));
     });
 
-    it("a short locked post returns a preview of whole blocks, at most 150 words and 25%", async () => {
+    it("a short locked post returns a preview of whole blocks within the word limit", async () => {
       const s = await seed();
       const response = await createTestRequest()
         .get(`/api/v1/posts/${s.short.slug}`)
@@ -185,8 +185,10 @@ describe("locked posts", () => {
       assert.equal(data.pdfUrl, null);
       assert.equal(data.pdfLabel, null);
       const previewWords = countWords(data.content);
-      assert.ok(previewWords > 0 && previewWords <= PREVIEW_MAX_WORDS);
-      assert.ok(previewWords <= countWords(s.short.content) * 0.25);
+      // The post has 625 words, so the limit is 150.
+      assert.equal(countWords(s.short.content), 625);
+      assert.equal(previewWordLimit(countWords(s.short.content)), 150);
+      assert.ok(previewWords > 0 && previewWords <= 150);
       // Two whole 60-word paragraphs fit; the 200-word one does not.
       assert.equal(data.content, `<p>${words(60, "opening")}</p><p>${words(60, "second")}</p>`);
 
