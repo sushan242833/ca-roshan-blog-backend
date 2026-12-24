@@ -12,6 +12,7 @@ import { mediaPaths } from "./paths/media.paths";
 import { newsletterPaths } from "./paths/newsletter.paths";
 import { noticePaths } from "./paths/notice.paths";
 import { postPaths } from "./paths/post.paths";
+import { readerPaths } from "./paths/reader.paths";
 import { tagPaths } from "./paths/tag.paths";
 import { authSchemas } from "./schemas/auth.schema";
 import { categorySchemas } from "./schemas/category.schema";
@@ -72,6 +73,11 @@ const swaggerDefinition: swaggerJSDoc.OAS3Definition = {
         "Official notices and circulars (behind FEATURE_FLAG_NOTICES)",
     },
     {
+      name: "Readers",
+      description:
+        "Reader sign-in with Google and the full text of posts that require login (behind FEATURE_FLAG_READER_LOGIN)",
+    },
+    {
       name: "Newsletter",
       description: "Newsletter subscription workflows",
     },
@@ -90,6 +96,7 @@ const swaggerDefinition: swaggerJSDoc.OAS3Definition = {
     ...mediaPaths,
     ...newsletterPaths,
     ...noticePaths,
+    ...(env.FEATURE_FLAG_READER_LOGIN ? readerPaths : {}),
   },
   components: {
     securitySchemes,
@@ -103,6 +110,14 @@ const swaggerDefinition: swaggerJSDoc.OAS3Definition = {
       ...mediaSchemas,
       ...newsletterSchemas,
       ...noticeSchemas,
+      ReaderProfile: {
+        type: "object",
+        required: ["name", "email"],
+        properties: {
+          name: { type: "string", example: "Asha Reader" },
+          email: { type: "string", format: "email", example: "asha@example.com" },
+        },
+      },
     },
   },
 };

@@ -461,7 +461,7 @@ export class PostRepository {
         {
           model: Post,
           required: true,
-          attributes: ["slug"],
+          attributes: ["slug", "requiresLogin"],
           where: { status: PostStatus.PUBLISHED, paginated: true },
         },
       ],

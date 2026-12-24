@@ -8,6 +8,8 @@ import {
   PostSummaryResponse,
   toPostDetailResponse,
   toPostSummaryResponse,
+  toPublicPostDetailResponse,
+  toPublicPostSummaryResponse,
 } from "@dto/post-response.dto";
 import { UpdatePostDto } from "@dto/update-post.dto";
 import { FEATURED_SLOT_COUNT } from "@dto/featured-posts.dto";
@@ -315,6 +317,7 @@ export class PostService {
         pdfLabel,
         showFeaturedImage: dto.showFeaturedImage ?? true,
         showInHero: dto.showInHero ?? false,
+        requiresLogin: dto.requiresLogin ?? false,
         status,
         featured: dto.featured ?? false,
         featuredPosition: await this.claimFeaturedSlot(
@@ -437,6 +440,10 @@ export class PostService {
 
       if (typeof dto.showInHero === "boolean") {
         post.showInHero = dto.showInHero;
+      }
+
+      if (typeof dto.requiresLogin === "boolean") {
+        post.requiresLogin = dto.requiresLogin;
       }
       keepHeroOutOfFeatured(post, dto);
 
@@ -637,7 +644,7 @@ export class PostService {
   ): Promise<PaginatedResponse<PostSummaryResponse>> {
     const { rows, count } = await this.repository.listPublished(filters);
     return paginate(
-      rows.map(toPostSummaryResponse),
+      rows.map(toPublicPostSummaryResponse),
       count,
       filters.page,
       filters.limit,
@@ -649,7 +656,7 @@ export class PostService {
     limit: number,
   ): Promise<PaginatedResponse<PostSummaryResponse>> {
     const { rows, count } = await this.repository.listFeatured(page, limit);
-    return paginate(rows.map(toPostSummaryResponse), count, page, limit);
+    return paginate(rows.map(toPublicPostSummaryResponse), count, page, limit);
   }
 
   async getBySlug(slug: string): Promise<PostDetailResponse> {
@@ -658,7 +665,20 @@ export class PostService {
 
     // No view is counted here: public pages are ISR-cached, so this runs on a
     // cache refresh, not per reader. Readers are counted by recordView().
-    return toPostDetailResponse(post);
+    // A "Requires login" post comes back as its preview (locked-content.ts).
+    return toPublicPostDetailResponse(post);
+  }
+
+  // The whole published, non-deleted post for a signed-in reader (the
+  // /api/v1/reader routes), PDF link included. Drafts, archived and trashed
+  // posts are 404, exactly as on the public route.
+  async getPublishedForReader(slug: string): Promise<{
+    post: Post;
+    response: PostDetailResponse;
+  }> {
+    const post = await this.repository.findPublishedBySlug(slug);
+    if (!post) throw new NotFoundError("Post not found.");
+    return { post, response: toPostDetailResponse(post) };
   }
 
   // Counts one reader of a published, non-deleted post (POST /:slug/view).

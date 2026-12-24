@@ -125,6 +125,7 @@ Flags follow the `FEATURE_FLAG_*` convention: the string `"1"` (or `"true"`) tur
 | --- | --- | --- | --- |
 | `FEATURE_FLAG_CONTACT_PAGE` | `0` (off) | `1`/`true` = on, `0`/unset = off | Mounts the `POST /api/v1/contact` endpoint. When off, the route is unmounted and returns 404 — no live endpoint emails the owner. |
 | `FEATURE_FLAG_NOTICES` | `0` (off; on under `NODE_ENV=test`) | `1`/`true` = on, `0`/unset = off | Mounts the Notices APIs: `/api/v1/notices`, `/api/v1/notice-authorities`, `/api/v1/admin/notices` and `/api/v1/admin/notice-authorities`. When off, every one of them is unmounted and returns 404. Run the migrations (036–038) before turning it on. |
+| `FEATURE_FLAG_READER_LOGIN` | `0` (off; on under `NODE_ENV=test`) | `1`/`true` = on, `0`/unset = off | Mounts the reader APIs under `/api/v1/reader` and enforces each post's "Requires login" switch. When off, every reader route returns 404 and every post is served in full. Requires `GOOGLE_CLIENT_ID`: the server refuses to start with the flag on and no client ID. Run migrations 040-041 before turning it on. |
 
 Both flags have two halves:
 
@@ -149,6 +150,37 @@ Full request/response schemas are served by Swagger at `/api/docs` (enabled in d
 - Crawler user agents (`bot`, `crawl`, `spider`, `slurp`, `headless`, `lighthouse`) get `204` without counting.
 - `viewLimiter` in `src/middleware/rate-limit.ts` allows 100 views per hour per IP per post (IPv6 grouped by subnet via `ipKeyGenerator`). Over the limit the response is still `204`, but nothing is counted. The limit is in memory, per instance, like the other limiters.
 - The route is listed in `PUBLIC_ROUTES` in `src/tests/auth/authorization-matrix.test.ts`.
+
+### Reader login and "Requires login" posts
+
+Behind `FEATURE_FLAG_READER_LOGIN`. The blog stays open to everyone. A post the admin marks **Requires login** (`requiresLogin`) shows a preview to anonymous visitors, who continue with Google to read the rest. Readers are kept apart from admins: own tables (`readers`, `reader_sessions`, `post_reads`), own middleware (`readerAuthMiddleware`), own tokens. An admin access token is rejected on every reader route and a reader token on every admin route.
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/reader/login` | Public, Origin-checked | Body `{ credential, newsletter? }`: a Google ID token. Returns `{ token, expiresAt, reader: { name, email } }`. |
+| `GET` | `/api/v1/reader/me` | Reader | Name and email. |
+| `POST` | `/api/v1/reader/logout` | Reader | Ends this session. |
+| `DELETE` | `/api/v1/reader/me` | Reader | Deletes the reader, all sessions and the reading history. A newsletter subscription is kept. |
+| `GET` | `/api/v1/reader/posts/:slug` | Reader | The full post, PDF link included. |
+| `GET` | `/api/v1/reader/posts/:slug/chapters/:chapterId` | Reader | One chapter in full. |
+
+**Login.** The ID token is verified with `google-auth-library` (signature, audience = `GOOGLE_CLIENT_ID`, issuer, expiry), and Google must have verified the email. Readers are identified by Google's `sub`, never by email, so a changed Gmail address stays one reader. `consented_at` is set at the first login and never changed. Verification sits behind the `GoogleTokenVerifier` interface (`src/modules/readers/google-token-verifier.ts`); tests give the real verifier locally generated keys instead of Google's.
+
+**Sessions.** 32 random bytes, hex, valid for 30 days, sent as `Authorization: Bearer <token>`. Only the SHA-256 digest (`hashToken`) is stored. Not a JWT and not a cookie: the frontend and API may be on different sites, where Safari drops third-party cookies. A reader's expired sessions are deleted each time they sign in.
+
+**Rate limit.** `readerLoginLimiter`: 20 failed sign-ins per 15 minutes per IP. Successful sign-ins are not counted, because many readers can share one mobile network address.
+
+**Newsletter.** Only when the reader ticked the box, and always with the email Google verified. An email in the request body is ignored.
+
+**What public responses contain for a locked post** (`src/utils/locked-content.ts`):
+
+- `GET /posts/:slug` and a short post's `GET /posts/:slug/chapters`: `content` is a preview of whole top-level blocks, at most 150 words and never more than 25% of the article, with file links left out. `locked: true`.
+- A post with chapters: the contents page and the first chapter are free. Every other chapter returns its title and excerpt with `html: ""` and `locked: true`.
+- `pdfUrl` and `pdfLabel` are `null` on every public response for a locked post: detail, chapters, lists, search and featured.
+- Admin endpoints and draft preview links return everything.
+- Search still matches words in the locked text, which helps readers find the post; the text itself is never returned.
+
+**Reading history.** Reader routes return only published, non-deleted posts (404 otherwise) with `Cache-Control: private, no-store`. Opening a post that requires login records it in `post_reads` with one upsert: one row per reader and post, `last_read_at` always moves, and `read_count` rises only when the previous read is more than 30 minutes old (the same visit rule as the view counter). Free posts are not recorded. Recording a read never changes the post's `updated_at`.
 
 ### Home page featured posts
 

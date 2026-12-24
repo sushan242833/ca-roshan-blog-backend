@@ -68,6 +68,7 @@ export const postSchemas: SchemaCollection = {
       "showFeaturedImage",
       "showInHero",
       "featuredPosition",
+      "requiresLogin",
       "publishedAt",
       "createdAt",
       "updatedAt",
@@ -146,6 +147,18 @@ export const postSchemas: SchemaCollection = {
         type: "boolean",
         description:
           "Whether this post headlines the home page hero. Setting it to true unsets it on every other post.",
+        example: false,
+      },
+      requiresLogin: {
+        type: "boolean",
+        description:
+          "Requires login: anonymous responses carry a preview and readers sign in to read the rest. Always false while FEATURE_FLAG_READER_LOGIN is off.",
+        example: false,
+      },
+      locked: {
+        type: "boolean",
+        description:
+          "Detail responses only. True when content is a preview (at most 150 words and 25% of the article) because the post requires login. pdfUrl and pdfLabel are then null.",
         example: false,
       },
       featuredPosition: {
@@ -317,6 +330,12 @@ export const postSchemas: SchemaCollection = {
           "Whether this post headlines the home page hero. Setting it to true unsets it on every other post.",
         example: false,
       },
+      requiresLogin: {
+        type: "boolean",
+        description:
+          "Requires login. Stored regardless of FEATURE_FLAG_READER_LOGIN; enforced only while it is on.",
+        example: false,
+      },
       status: {
         $ref: "#/components/schemas/PostStatus",
       },
@@ -411,6 +430,12 @@ export const postSchemas: SchemaCollection = {
         type: "boolean",
         description:
           "Whether this post headlines the home page hero. Setting it to true unsets it on every other post.",
+        example: false,
+      },
+      requiresLogin: {
+        type: "boolean",
+        description:
+          "Requires login. Stored regardless of FEATURE_FLAG_READER_LOGIN; enforced only while it is on.",
         example: false,
       },
       status: {

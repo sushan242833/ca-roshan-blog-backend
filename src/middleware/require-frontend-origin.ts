@@ -7,7 +7,7 @@ import { env } from "@config/env";
 // it; the Origin header is what tells our own frontend apart. Browsers always
 // set Origin on cross-origin POSTs, so a missing header is rejected too.
 // Also guards POST /posts/:slug/view, so a view is only counted for a request
-// a browser sent from our own pages.
+// a browser sent from our own pages, and POST /reader/login.
 export function requireFrontendOrigin(
   req: Request<ParamsDictionary, unknown, unknown>,
   res: Response,

@@ -247,6 +247,7 @@ function validatePostBody(
   validateOptionalBoolean(body, "published", errors);
   validateOptionalBoolean(body, "showFeaturedImage", errors);
   validateOptionalBoolean(body, "showInHero", errors);
+  validateOptionalBoolean(body, "requiresLogin", errors);
   validateStatus(body, errors);
   validateContentLengths(body, errors);
   validateSeoLengths(body, errors);

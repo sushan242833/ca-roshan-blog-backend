@@ -522,6 +522,9 @@ const PUBLIC_ROUTES = new Set([
   "POST /api/v1/contact",
   // Reader view counter: readers have no account. Origin-checked, rate-limited.
   "POST /api/v1/posts/:slug/view",
+  // Reader sign-in: a Google ID token in, a reader session out. Origin-checked,
+  // rate-limited on failures.
+  "POST /api/v1/reader/login",
 ]);
 
 const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000";
@@ -562,6 +565,12 @@ function isAdminPath(path: string): boolean {
   return path.startsWith("/api/v1/admin/") || path.includes("/admin/");
 }
 
+// Reader routes need a reader session, GETs included: they serve the full
+// text of locked posts. Only POST /reader/login is public (PUBLIC_ROUTES).
+function isReaderPath(path: string): boolean {
+  return path.startsWith("/api/v1/reader/");
+}
+
 describe("route walk: every protected route rejects a missing token", () => {
   beforeEach(async () => {
     await setupIntegrationTest();
@@ -579,14 +588,18 @@ describe("route walk: every protected route rejects a missing token", () => {
       "GET /api/v1/admin/notices",
       "POST /api/v1/admin/notice-authorities",
       "POST /api/v1/auth/login",
+      "POST /api/v1/reader/login",
+      "GET /api/v1/reader/posts/:slug",
     ]) {
       assert.ok(keys.has(known), `route walk did not find ${known}`);
     }
 
     const protectedRoutes = routes.filter(
       (route) =>
-        isAdminPath(route.path) ||
-        (route.method !== "GET" && !PUBLIC_ROUTES.has(`${route.method} ${route.path}`)),
+        !PUBLIC_ROUTES.has(`${route.method} ${route.path}`) &&
+        (isAdminPath(route.path) ||
+          isReaderPath(route.path) ||
+          route.method !== "GET"),
     );
     assert.ok(protectedRoutes.length >= 30, `only ${protectedRoutes.length} protected routes found`);
 

@@ -13,6 +13,9 @@ import { Media } from "@modules/media/media.model";
 import { Notice } from "@modules/notices/notice.model";
 import { NoticeAuthority } from "@modules/notices/notice-authority.model";
 import { NoticeAttachment } from "@modules/notices/notice-attachment.model";
+import { Reader } from "@modules/readers/reader.model";
+import { ReaderSession } from "@modules/readers/reader-session.model";
+import { PostRead } from "@modules/readers/post-read.model";
 
 const models = [
   Admin,
@@ -29,6 +32,9 @@ const models = [
   NoticeAuthority,
   Notice,
   NoticeAttachment,
+  Reader,
+  ReaderSession,
+  PostRead,
 ];
 
 export function registerModels(instance = sequelize) {
@@ -51,4 +57,7 @@ export {
   NoticeAuthority,
   Notice,
   NoticeAttachment,
+  Reader,
+  ReaderSession,
+  PostRead,
 };

@@ -4,6 +4,7 @@ import Admin from "@models/admin.model";
 import { Category } from "@models/category.model";
 import { Post, PostStatus } from "@models/post.model";
 import { Tag } from "@models/tag.model";
+import { buildPreviewHtml, isLocked } from "@utils/locked-content";
 
 export interface FeaturedImageResponse {
   id: string;
@@ -40,6 +41,8 @@ export interface PostSummaryResponse {
   showFeaturedImage: boolean;
   showInHero: boolean;
   featuredPosition: number | null;
+  // "Requires login" (only ever true while FEATURE_FLAG_READER_LOGIN is on).
+  requiresLogin: boolean;
   publishedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -52,6 +55,8 @@ export interface PostSummaryResponse {
 
 export interface PostDetailResponse extends PostSummaryResponse {
   content: string;
+  // True when `content` is a preview and the rest needs a signed-in reader.
+  locked: boolean;
 }
 
 function toTaxonomyResponse(item: Category | Tag): TaxonomyResponse {
@@ -106,6 +111,7 @@ export function toPostSummaryResponse(post: Post): PostSummaryResponse {
     showFeaturedImage: post.showFeaturedImage ?? true,
     showInHero: post.showInHero ?? false,
     featuredPosition: post.featuredPosition ?? null,
+    requiresLogin: isLocked(post),
     publishedAt: post.publishedAt ?? null,
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
@@ -117,11 +123,30 @@ export function toPostSummaryResponse(post: Post): PostSummaryResponse {
   };
 }
 
+// Full content: admin endpoints, draft preview links and signed-in readers.
 export function toPostDetailResponse(post: Post): PostDetailResponse {
   return {
     ...toPostSummaryResponse(post),
     content: post.content,
+    locked: false,
   };
+}
+
+// Every public (anonymous) post response goes through these two. A locked
+// post's PDF link is locked content, so it is dropped here, in lists,
+// featured and search results as well as on the article itself.
+export function toPublicPostSummaryResponse(post: Post): PostSummaryResponse {
+  const summary = toPostSummaryResponse(post);
+  if (!isLocked(post)) return summary;
+  return { ...summary, pdfUrl: null, pdfLabel: null };
+}
+
+export function toPublicPostDetailResponse(post: Post): PostDetailResponse {
+  const summary = toPublicPostSummaryResponse(post);
+  if (!isLocked(post)) {
+    return { ...summary, content: post.content, locked: false };
+  }
+  return { ...summary, content: buildPreviewHtml(post.content), locked: true };
 }
 
 export interface ChapterSummary {
@@ -141,6 +166,9 @@ export interface ChapterIndexResponse extends PostSummaryResponse {
   totalChapters: number;
   chapters: ChapterSummary[];
   content: string | null;
+  // True when `content` is a locked short post's preview. A paginated post's
+  // contents page withholds nothing, so it is false there.
+  locked: boolean;
 }
 
 // One entry of GET /api/v1/posts/chapter-manifest: a paginated post's slug and
@@ -149,6 +177,8 @@ export interface ChapterIndexResponse extends PostSummaryResponse {
 export interface ChapterManifestEntry {
   slug: string;
   chapterIds: string[];
+  // Lets the sitemap leave out the locked chapters (all but the first).
+  requiresLogin: boolean;
 }
 
 // Returned by GET /api/v1/posts/:slug/chapters/:chapterId — one chapter page.
@@ -163,4 +193,6 @@ export interface ChapterDetailResponse extends PostSummaryResponse {
   };
   prev: ChapterSummary | null;
   next: ChapterSummary | null;
+  // True when chapter.html was withheld (a locked post's second chapter on).
+  locked: boolean;
 }

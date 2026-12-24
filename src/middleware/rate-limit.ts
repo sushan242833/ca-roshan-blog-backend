@@ -43,6 +43,27 @@ export const loginLimiter = rateLimit({
   },
 });
 
+// Reader sign-in. Only failed attempts count (skipSuccessfulRequests): many
+// readers can share one mobile network address, and a successful Google login
+// is no threat. A failure is a token that did not verify, which is what a
+// script replaying or forging tokens produces. Active in tests, which check it.
+export const READER_LOGIN_FAILURES_PER_WINDOW = 20;
+
+export const readerLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: READER_LOGIN_FAILURES_PER_WINDOW,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      message: "Too many sign-in attempts. Please try again later.",
+      error: { code: "RATE_LIMITED" },
+    });
+  },
+});
+
 // Caps how many views one IP can add to one post: 100 an hour. Over the cap
 // the request still gets the same 204 as a counted view, without counting, so
 // the endpoint never tells a script it is being ignored and a real reader

@@ -69,6 +69,8 @@ interface CreatePostOptions {
   status?: PostStatus;
   featuredImageId?: string | null;
   pdfUrl?: string | null;
+  pdfLabel?: string | null;
+  requiresLogin?: boolean;
 }
 
 interface CreateSubscriberOptions {
@@ -190,6 +192,8 @@ export async function createPost(
     adminId: options.adminId,
     featuredImageId: options.featuredImageId ?? null,
     pdfUrl: options.pdfUrl ?? null,
+    pdfLabel: options.pdfLabel ?? null,
+    requiresLogin: options.requiresLogin ?? false,
     publishedAt: status === PostStatus.PUBLISHED ? new Date() : null,
   });
 }

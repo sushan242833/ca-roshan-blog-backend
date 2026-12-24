@@ -65,6 +65,10 @@ export interface PostAttributes {
   // Number of chapters the reader can page through; 1 for a non-paginated post.
   // Denormalised so the index page never has to count post_chapters.
   chapterCount: number;
+  // "Requires login": public responses carry only a preview (see
+  // utils/locked-content.ts) and readers sign in to read the rest. Ignored
+  // while FEATURE_FLAG_READER_LOGIN is off.
+  requiresLogin: boolean;
   status: PostStatus;
   featured: boolean;
   readingTime: number;
@@ -102,6 +106,7 @@ export type PostCreationAttributes = Optional<
   | "featuredPosition"
   | "paginated"
   | "chapterCount"
+  | "requiresLogin"
   | "status"
   | "featured"
   | "readingTime"
@@ -199,6 +204,11 @@ export class Post extends Model<PostAttributes, PostCreationAttributes> {
   @Default(1)
   @Column({ type: DataType.INTEGER, field: "chapter_count" })
   chapterCount!: number;
+
+  @AllowNull(false)
+  @Default(false)
+  @Column({ type: DataType.BOOLEAN, field: "requires_login" })
+  requiresLogin!: boolean;
 
   @AllowNull(false)
   @Default(PostStatus.DRAFT)

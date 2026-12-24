@@ -25,6 +25,7 @@ import {
   adminNoticeAuthorityRoutes,
   noticeAuthorityRoutes,
 } from "@modules/notices/notice-authority.routes";
+import readerRoutes from "@modules/readers/reader.routes";
 import errorMiddleware from "@middleware/error.middleware";
 import { EmptyRequestBody, EmptyRequestParams } from "@app-types/http.requests";
 import { setupSwagger } from "@config/swagger";
@@ -201,6 +202,12 @@ if (env.FEATURE_FLAG_NOTICES) {
   app.use("/api/v1/notice-authorities", noticeAuthorityRoutes);
   app.use("/api/v1/admin/notices", adminNoticeRoutes);
   app.use("/api/v1/admin/notice-authorities", adminNoticeAuthorityRoutes);
+}
+
+// Reader login and the full text of "Requires login" posts. Off, the routes
+// 404 and every post is served in full (utils/locked-content.ts).
+if (env.FEATURE_FLAG_READER_LOGIN) {
+  app.use("/api/v1/reader", readerRoutes);
 }
 
 setupSwagger(app);

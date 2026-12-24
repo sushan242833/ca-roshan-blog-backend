@@ -63,6 +63,13 @@ export interface Env {
   // Mounts the public and admin Notices APIs. Defaults on only under
   // NODE_ENV=test, so the integration suite exercises the routes.
   FEATURE_FLAG_NOTICES: boolean;
+  // Mounts the reader login and reader content APIs (/api/v1/reader/*) and
+  // enforces each post's "Requires login" switch. Off means every post is
+  // fully open. Defaults on only under NODE_ENV=test.
+  FEATURE_FLAG_READER_LOGIN: boolean;
+  // OAuth client ID that Google ID tokens must be issued for (their `aud`).
+  // Required when FEATURE_FLAG_READER_LOGIN is on.
+  GOOGLE_CLIENT_ID?: string;
   // Only used at seed time (npm run db:seed-admin), never at runtime.
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD?: string;
@@ -237,6 +244,27 @@ function getMediaStorageDriver(
   return driver;
 }
 
+// Reader login verifies Google ID tokens against this client ID. Without it
+// every login would fail at runtime, so a deploy with the flag on fails at
+// boot instead. Tests use a fake verifier and a placeholder ID.
+export function resolveGoogleClientId(
+  readerLoginEnabled: boolean,
+  configured: string | undefined,
+  nodeEnv: Env["NODE_ENV"],
+): string | undefined {
+  if (configured) return configured;
+  if (!readerLoginEnabled) return undefined;
+  if (nodeEnv === "test") return "test-google-client-id";
+  throw new Error(
+    "GOOGLE_CLIENT_ID is required when FEATURE_FLAG_READER_LOGIN is on.",
+  );
+}
+
+const readerLoginEnabled = getBooleanEnv(
+  "FEATURE_FLAG_READER_LOGIN",
+  isTestEnvironment,
+);
+
 const jwtSecret = getStrongSecret("JWT_SECRET", resolvedNodeEnv);
 const jwtRefreshSecret = getStrongSecret("JWT_REFRESH_SECRET", resolvedNodeEnv);
 assertDistinctJwtSecrets(jwtSecret, jwtRefreshSecret);
@@ -292,6 +320,12 @@ const env: Env = {
   ),
   FEATURE_FLAG_CONTACT_PAGE: getBooleanEnv("FEATURE_FLAG_CONTACT_PAGE", false),
   FEATURE_FLAG_NOTICES: getBooleanEnv("FEATURE_FLAG_NOTICES", isTestEnvironment),
+  FEATURE_FLAG_READER_LOGIN: readerLoginEnabled,
+  GOOGLE_CLIENT_ID: resolveGoogleClientId(
+    readerLoginEnabled,
+    getOptionalEnv("GOOGLE_CLIENT_ID"),
+    resolvedNodeEnv,
+  ),
   ADMIN_EMAIL: getOptionalEnv("ADMIN_EMAIL"),
   ADMIN_PASSWORD: getOptionalEnv("ADMIN_PASSWORD"),
   ADMIN_NAME: getOptionalEnv("ADMIN_NAME"),
