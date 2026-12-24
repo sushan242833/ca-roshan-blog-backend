@@ -590,7 +590,7 @@ export const postPaths: PathCollection = {
         "Posts"
       ],
       "summary": "Get post by slug",
-      "description": "Returns one published post by slug and increments its view count.",
+      "description": "Returns one published post by slug. Does not count a view: see POST /api/v1/posts/{slug}/view.",
       "security": [],
       "parameters": [
         {
@@ -607,6 +607,32 @@ export const postPaths: PathCollection = {
               }
             }
           }
+        },
+        "404": {
+          "$ref": "#/components/responses/NotFoundError"
+        }
+      }
+    }
+  },
+  "/api/v1/posts/{slug}/view": {
+    "post": {
+      "tags": [
+        "Posts"
+      ],
+      "summary": "Count a reader view",
+      "description": "Adds one view to a published, non-deleted post with a single UPDATE that never changes updatedAt. Sent by the public site once per visit. Public, but the Origin header must equal the frontend URL. Requests from crawler user agents (bot, crawl, spider, slurp, headless, lighthouse) and requests over 100 per hour per IP per post return 204 without counting. No request body.",
+      "security": [],
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SlugPathParam"
+        }
+      ],
+      "responses": {
+        "204": {
+          "description": "Accepted. The view was counted, or skipped as a crawler or over the limit."
+        },
+        "403": {
+          "description": "The Origin header is missing or is not the frontend URL. Body: { \"success\": false }."
         },
         "404": {
           "$ref": "#/components/responses/NotFoundError"

@@ -82,8 +82,7 @@ class ChapterService {
     const post = await postRepository.findPublishedBySlugLean(slug);
     if (!post) throw new NotFoundError("Post not found.");
 
-    postRepository.incrementViewCount(post.id).catch(() => {});
-
+    // No view is counted here (see PostService.getBySlug).
     const summary = toPostSummaryResponse(post);
 
     if (post.paginated) {

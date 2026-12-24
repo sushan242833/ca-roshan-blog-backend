@@ -137,6 +137,19 @@ Set each flag to the same value in both `.env` files so the nav links, pages, si
 
 Full request/response schemas are served by Swagger at `/api/docs` (enabled in development and staging, or anywhere with `ENABLE_SWAGGER=true`). Admin routes require `Authorization: Bearer <access token>`.
 
+### Post view counter
+
+`viewCount` counts readers, not API reads. No `GET` endpoint counts a view: the public pages are ISR-cached for an hour, so a `GET` there is a cache refresh, not a reader. The public site sends one `POST` per visit instead.
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/posts/:slug/view` | Public, Origin-checked | Adds one view to a published, non-deleted post and returns `204` with no body. `404` for an unknown, draft, archived or trashed post. `403` when the `Origin` header is not `FRONTEND_URL`. |
+
+- The count is a single `UPDATE ... SET view_count = view_count + 1` with Sequelize's `silent: true`, so `updated_at` (shown as "Last Updated", the sitemap `lastmod` and the structured data `dateModified`) never changes because of a view.
+- Crawler user agents (`bot`, `crawl`, `spider`, `slurp`, `headless`, `lighthouse`) get `204` without counting.
+- `viewLimiter` in `src/middleware/rate-limit.ts` allows 100 views per hour per IP per post (IPv6 grouped by subnet via `ipKeyGenerator`). Over the limit the response is still `204`, but nothing is counted. The limit is in memory, per instance, like the other limiters.
+- The route is listed in `PUBLIC_ROUTES` in `src/tests/auth/authorization-matrix.test.ts`.
+
 ### Home page featured posts
 
 The home page "Featured Insights" section has six fixed slots. A post holds at most one slot, and its slot number is exposed as `featuredPosition` (1-6, or `null`) on every post response.

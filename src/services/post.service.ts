@@ -656,11 +656,15 @@ export class PostService {
     const post = await this.repository.findPublishedBySlug(slug);
     if (!post) throw new NotFoundError("Post not found.");
 
-    // Fire-and-forget: increment view count without blocking the response.
-    // Errors are silently ignored so a count failure never breaks page load.
-    this.repository.incrementViewCount(post.id).catch(() => {});
-
+    // No view is counted here: public pages are ISR-cached, so this runs on a
+    // cache refresh, not per reader. Readers are counted by recordView().
     return toPostDetailResponse(post);
+  }
+
+  // Counts one reader of a published, non-deleted post (POST /:slug/view).
+  async recordView(slug: string): Promise<void> {
+    const counted = await this.repository.incrementViewCountBySlug(slug);
+    if (!counted) throw new NotFoundError("Post not found.");
   }
 
   async getDashboardStats(): Promise<{
@@ -742,7 +746,7 @@ export class PostService {
   }
 
   // Admin fetch for the post editor: any status, but never soft-deleted, and
-  // never counted as a view (unlike the public getBySlug).
+  // never counted as a view.
   async getAdminById(postId: string): Promise<PostDetailResponse> {
     const post = await this.repository.findById(postId, {
       withAssociations: true,

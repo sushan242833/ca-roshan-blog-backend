@@ -313,6 +313,25 @@ export async function getBySlug(
   }
 }
 
+// Crawlers, link previewers and headless browsers are not readers. Matched on
+// the User-Agent; a client that lies about it is bounded by viewLimiter.
+const CRAWLER_USER_AGENT = /bot|crawl|spider|slurp|headless|lighthouse/i;
+
+export async function recordView(
+  req: Request<SlugRequestParams, unknown, EmptyRequestBody>,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    if (!CRAWLER_USER_AGENT.test(req.get("user-agent") ?? "")) {
+      await postService.recordView(req.params.slug);
+    }
+    return res.status(204).end();
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function adminList(
   req: Request<EmptyRequestParams, unknown, EmptyRequestBody>,
   res: Response,
@@ -424,6 +443,7 @@ export default {
   listPublished,
   listFeatured,
   getBySlug,
+  recordView,
   adminList,
   getDashboardStats,
   generatePreviewToken,

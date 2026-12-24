@@ -520,6 +520,8 @@ const PUBLIC_ROUTES = new Set([
   "POST /api/v1/subscribers/unsubscribe/:token",
   // Contact form (only mounted when FEATURE_FLAG_CONTACT_PAGE is on).
   "POST /api/v1/contact",
+  // Reader view counter: readers have no account. Origin-checked, rate-limited.
+  "POST /api/v1/posts/:slug/view",
 ]);
 
 const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000";

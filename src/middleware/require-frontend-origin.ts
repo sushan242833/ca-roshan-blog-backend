@@ -6,6 +6,8 @@ import { env } from "@config/env";
 // cookie is SameSite=None in production, so any site can make the browser send
 // it; the Origin header is what tells our own frontend apart. Browsers always
 // set Origin on cross-origin POSTs, so a missing header is rejected too.
+// Also guards POST /posts/:slug/view, so a view is only counted for a request
+// a browser sent from our own pages.
 export function requireFrontendOrigin(
   req: Request<ParamsDictionary, unknown, unknown>,
   res: Response,

@@ -115,7 +115,7 @@ describe("posts", () => {
     assert.equal(body.data.status, PostStatus.DRAFT);
     assert.equal(body.data.content, "<p>Draft body for the editor.</p>");
 
-    // Unlike the public GET /:slug, the admin fetch must not count a view.
+    // The admin fetch never counts a view (nor does any GET).
     await post.reload();
     assert.equal(post.viewCount, 0);
   });

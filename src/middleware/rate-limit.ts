@@ -1,4 +1,4 @@
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import type { Request, Response } from "express";
 import { env } from "@config/env";
 
@@ -40,6 +40,26 @@ export const loginLimiter = rateLimit({
       message: "Too many login attempts. Please try again later.",
       error: { code: "RATE_LIMITED" },
     });
+  },
+});
+
+// Caps how many views one IP can add to one post: 100 an hour. Over the cap
+// the request still gets the same 204 as a counted view, without counting, so
+// the endpoint never tells a script it is being ignored and a real reader
+// behind a shared IP sees no error. Kept active in tests, which check the cap.
+export const VIEW_LIMIT_PER_HOUR = 100;
+
+export const viewLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: VIEW_LIMIT_PER_HOUR,
+  standardHeaders: false,
+  legacyHeaders: false,
+  // ipKeyGenerator groups an IPv6 address by its /56 subnet, so rotating
+  // addresses within one allocation does not buy a fresh budget.
+  keyGenerator: (req: Request) =>
+    `${ipKeyGenerator(req.ip ?? "")}:${String(req.params.slug)}`,
+  handler: (_req: Request, res: Response) => {
+    res.status(204).end();
   },
 });
 

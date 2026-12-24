@@ -2,6 +2,8 @@ import { Router } from "express";
 import * as controller from "@controllers/post.controller";
 import * as chapterController from "@controllers/chapter.controller";
 import { authMiddleware } from "@middleware/auth.middleware";
+import { viewLimiter } from "@middleware/rate-limit";
+import { requireFrontendOrigin } from "@middleware/require-frontend-origin";
 import {
   validateCreatePost,
   validatePostIdParam,
@@ -134,6 +136,16 @@ router.get<SlugRequestParams, unknown, EmptyRequestBody>(
 router.get<SlugRequestParams & { chapterId: string }, unknown, EmptyRequestBody>(
   "/:slug/chapters/:chapterId",
   chapterController.getChapter,
+);
+
+// Counts one reader. Public by design (readers have no account), so it is
+// guarded instead by the Origin check, a per-IP-per-post limit and a crawler
+// filter in the controller. Always 204 when the post exists, counted or not.
+router.post<SlugRequestParams, unknown, EmptyRequestBody>(
+  "/:slug/view",
+  requireFrontendOrigin,
+  viewLimiter,
+  controller.recordView,
 );
 
 router.get<SlugRequestParams, unknown, EmptyRequestBody>(
