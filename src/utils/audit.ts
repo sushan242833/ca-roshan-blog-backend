@@ -19,7 +19,9 @@ export type AuditAction =
   | "notice.delete"
   | "notice.restore"
   | "notice.permanent_delete"
-  | "subscribers.export";
+  | "subscribers.export"
+  | "readers.export"
+  | "readers.delete";
 
 export type AuditOutcome = "success" | "failure";
 

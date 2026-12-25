@@ -26,6 +26,10 @@ import {
   noticeAuthorityRoutes,
 } from "@modules/notices/notice-authority.routes";
 import readerRoutes from "@modules/readers/reader.routes";
+import {
+  adminReaderPostRouter,
+  adminReaderRouter,
+} from "@modules/readers/admin-reader.routes";
 import errorMiddleware from "@middleware/error.middleware";
 import { EmptyRequestBody, EmptyRequestParams } from "@app-types/http.requests";
 import { setupSwagger } from "@config/swagger";
@@ -208,6 +212,8 @@ if (env.FEATURE_FLAG_NOTICES) {
 // 404 and every post is served in full (utils/locked-content.ts).
 if (env.FEATURE_FLAG_READER_LOGIN) {
   app.use("/api/v1/reader", readerRoutes);
+  app.use("/api/v1/admin/readers", adminReaderRouter);
+  app.use("/api/v1/admin/reader-posts", adminReaderPostRouter);
 }
 
 setupSwagger(app);

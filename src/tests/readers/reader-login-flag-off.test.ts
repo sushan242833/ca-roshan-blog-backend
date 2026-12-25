@@ -8,7 +8,7 @@ import {
   setupIntegrationTest,
   teardownIntegrationTests,
 } from "../setup/test-app";
-import { createAdmin, createPost } from "../setup/test-helpers";
+import { createAdmin, createPost, loginAdmin } from "../setup/test-helpers";
 
 const SECRET = "flag-off-plain-text-7781";
 const PDF_URL = "https://res.cloudinary.com/demo/raw/upload/v1/flag-off.pdf";
@@ -63,5 +63,26 @@ describe("FEATURE_FLAG_READER_LOGIN off", () => {
     await createTestRequest().delete("/api/v1/reader/me").expect(404);
     await createTestRequest().get("/api/v1/reader/posts/any").expect(404);
     await createTestRequest().get("/api/v1/reader/posts/any/chapters/one").expect(404);
+  });
+
+  it("unmounts every admin reader route, even for a signed-in admin", async () => {
+    const admin = await createAdmin();
+    const { accessToken } = await loginAdmin(admin);
+    const id = "00000000-0000-4000-8000-000000000000";
+    const routes: Array<["get" | "delete", string]> = [
+      ["get", "/api/v1/admin/readers"],
+      ["get", "/api/v1/admin/readers/stats"],
+      ["get", "/api/v1/admin/readers/export"],
+      ["get", `/api/v1/admin/readers/${id}`],
+      ["delete", `/api/v1/admin/readers/${id}`],
+      ["get", "/api/v1/admin/reader-posts"],
+      ["get", `/api/v1/admin/reader-posts/${id}/readers`],
+    ];
+    for (const [method, path] of routes) {
+      const response = await createTestRequest()
+        [method](path)
+        .set("Authorization", `Bearer ${accessToken}`);
+      assert.equal(response.status, 404, `${method} ${path}`);
+    }
   });
 });

@@ -182,6 +182,25 @@ Behind `FEATURE_FLAG_READER_LOGIN`. The blog stays open to everyone. A post the 
 
 **Reading history.** Reader routes return only published, non-deleted posts (404 otherwise) with `Cache-Control: private, no-store`. Opening a post that requires login records it in `post_reads` with one upsert: one row per reader and post, `last_read_at` always moves, and `read_count` rises only when the previous read is more than 30 minutes old (the same visit rule as the view counter). Free posts are not recorded. Recording a read never changes the post's `updated_at`.
 
+#### Admin: readers and what they read
+
+Also behind `FEATURE_FLAG_READER_LOGIN` (off: 404). Admin access token required; a reader token gets 401. Every response, errors included, is sent with `Cache-Control: private, no-store`. No response carries `google_sub`, session data or token hashes. Code: `src/modules/readers/admin-reader.*`.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/v1/admin/readers` | Paginated (`page`, `limit`). `search` matches name or email, ignoring case; `%` and `_` are plain characters. `sort`: `newest` (default), `lastSignIn`, `mostRead`. |
+| `GET` | `/api/v1/admin/readers/stats` | `{ total, newLast30Days, activeLast30Days }`. Active means signed in or read a locked post in the last 30 days. |
+| `GET` | `/api/v1/admin/readers/export` | CSV of every reader matching `search`: Name, Email, First sign-in, Last sign-in (Nepal time), Posts read, Newsletter subscriber (Yes/No). UTF-8 BOM, every value quoted, a leading `'` before values starting with `=`, `+`, `-`, `@`, tab or carriage return. |
+| `GET` | `/api/v1/admin/readers/:id` | The reader and every post they read: read count, first and last read, and the post's current status, `requiresLogin` and `trashed`. |
+| `DELETE` | `/api/v1/admin/readers/:id` | Removes the reader, their sessions and reading history (privacy requests). A newsletter subscription is kept. |
+| `GET` | `/api/v1/admin/reader-posts` | Posts that require login (not trashed) plus any post with reading history, with `uniqueReaders` and `totalReads`. Most-read first. |
+| `GET` | `/api/v1/admin/reader-posts/:postId/readers` | `{ post, items, pagination }`: who read the post, most recent first. |
+
+- **Newsletter subscriber** means an `ACTIVE`, not soft-deleted subscriber whose email matches the reader's, ignoring case. It is an `EXISTS` check, so it can never repeat a row or change "posts read". Signing in is not agreement to receive marketing email: email only readers marked as subscribers.
+- **Reading history is kept** when a post is later unpublished, unlocked or moved to the trash; the post's state is reported with it. Permanently deleting a post removes its reads.
+- **Audit log:** `readers.export` (who exported, no reader data) and `readers.delete` (the reader id only, never the name or email).
+- **Queries:** raw SQL with every value passed as a replacement; only the three fixed sort clauses are written into the query. `post_reads` is indexed on `post_id` (migration 041).
+
 ### Home page featured posts
 
 The home page "Featured Insights" section has six fixed slots. A post holds at most one slot, and its slot number is exposed as `featuredPosition` (1-6, or `null`) on every post response.

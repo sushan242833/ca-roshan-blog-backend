@@ -13,6 +13,7 @@ import { newsletterPaths } from "./paths/newsletter.paths";
 import { noticePaths } from "./paths/notice.paths";
 import { postPaths } from "./paths/post.paths";
 import { readerPaths } from "./paths/reader.paths";
+import { adminReaderPaths, adminReaderSchemas } from "./paths/admin-reader.paths";
 import { tagPaths } from "./paths/tag.paths";
 import { authSchemas } from "./schemas/auth.schema";
 import { categorySchemas } from "./schemas/category.schema";
@@ -96,7 +97,7 @@ const swaggerDefinition: swaggerJSDoc.OAS3Definition = {
     ...mediaPaths,
     ...newsletterPaths,
     ...noticePaths,
-    ...(env.FEATURE_FLAG_READER_LOGIN ? readerPaths : {}),
+    ...(env.FEATURE_FLAG_READER_LOGIN ? { ...readerPaths, ...adminReaderPaths } : {}),
   },
   components: {
     securitySchemes,
@@ -110,6 +111,7 @@ const swaggerDefinition: swaggerJSDoc.OAS3Definition = {
       ...mediaSchemas,
       ...newsletterSchemas,
       ...noticeSchemas,
+      ...(env.FEATURE_FLAG_READER_LOGIN ? adminReaderSchemas : {}),
       ReaderProfile: {
         type: "object",
         required: ["name", "email"],
