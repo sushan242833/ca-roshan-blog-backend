@@ -9,7 +9,7 @@ import {
   PAGINATION_BYTE_THRESHOLD,
   regeneratePostChapters,
 } from "@services/post-chapter.service";
-import { countWords, previewWordLimit } from "@utils/locked-content";
+import { countWords, PREVIEW_MAX_WORDS } from "@utils/locked-content";
 import {
   createTestRequest,
   setupIntegrationTest,
@@ -36,8 +36,8 @@ const words = (count: number, word = "lorem") =>
 // A short post well over the preview size: opening paragraphs, then the secret.
 function shortLockedContent(): string {
   return (
-    `<p>${words(60, "opening")}</p>` +
-    `<p>${words(60, "second")}</p>` +
+    `<p>${words(30, "opening")}</p>` +
+    `<p>${words(15, "second")}</p>` +
     `<p>${words(200, "middle")}</p>` +
     `<p>The locked answer is ${SECRET}.</p>` +
     `<p>${words(300, "closing")}</p>`
@@ -185,12 +185,12 @@ describe("locked posts", () => {
       assert.equal(data.pdfUrl, null);
       assert.equal(data.pdfLabel, null);
       const previewWords = countWords(data.content);
-      // The post has 625 words, so the limit is 150.
-      assert.equal(countWords(s.short.content), 625);
-      assert.equal(previewWordLimit(countWords(s.short.content)), 150);
-      assert.ok(previewWords > 0 && previewWords <= 150);
-      // Two whole 60-word paragraphs fit; the 200-word one does not.
-      assert.equal(data.content, `<p>${words(60, "opening")}</p><p>${words(60, "second")}</p>`);
+      // The post has 550 words; the limit is 50.
+      assert.equal(countWords(s.short.content), 550);
+      assert.equal(PREVIEW_MAX_WORDS, 50);
+      assert.ok(previewWords > 0 && previewWords <= 50);
+      // The 30- and 15-word paragraphs fit; the 200-word one does not.
+      assert.equal(data.content, `<p>${words(30, "opening")}</p><p>${words(15, "second")}</p>`);
 
       const index = await createTestRequest()
         .get(`/api/v1/posts/${s.short.slug}/chapters`)

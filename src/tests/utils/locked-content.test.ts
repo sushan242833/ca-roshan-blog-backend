@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildPreviewHtml,
   countWords,
-  previewWordLimit,
+  PREVIEW_MAX_WORDS,
   splitTopLevelBlocks,
 } from "@utils/locked-content";
 
@@ -62,26 +62,19 @@ describe("countWords", () => {
   });
 });
 
-describe("previewWordLimit", () => {
-  it("is 25% rounded down under 500 words, and 150 from 500 words", () => {
-    assert.equal(previewWordLimit(0), 0);
-    assert.equal(previewWordLimit(3), 0);
-    assert.equal(previewWordLimit(100), 25);
-    assert.equal(previewWordLimit(499), 124);
-    assert.equal(previewWordLimit(500), 150);
-    assert.equal(previewWordLimit(550), 150);
-    assert.equal(previewWordLimit(600), 150);
-    assert.equal(previewWordLimit(5000), 150);
+describe("PREVIEW_MAX_WORDS", () => {
+  it("is 50", () => {
+    assert.equal(PREVIEW_MAX_WORDS, 50);
   });
 });
 
 describe("buildPreviewHtml", () => {
   for (const [total, expected] of [
-    [100, 25],
-    [499, 124],
-    [500, 150],
-    [550, 150],
-    [600, 150],
+    [20, 20],
+    [50, 50],
+    [51, 50],
+    [100, 50],
+    [600, 50],
   ] as const) {
     it(`a ${total}-word article gets a ${expected}-word preview`, () => {
       const preview = buildPreviewHtml(oneWordParagraphs(total));
@@ -91,62 +84,50 @@ describe("buildPreviewHtml", () => {
   }
 
   it("cuts at whole blocks and never goes over the limit", () => {
-    // 550 words: the limit is 150 (more than 25%). 100 + 45 fits; adding the
-    // next 45-word paragraph would make 190, so it stops at 145.
+    // 550 words: the limit is 50. 30 + 15 fits; adding the next 15-word
+    // paragraph would make 60, so it stops at 45.
     const html =
-      `<p>${words(100, "a")}</p><p>${words(45, "b")}</p>` +
-      `<p>${words(45, "c")}</p><p>${words(360, "d")}</p>`;
+      `<p>${words(30, "a")}</p><p>${words(15, "b")}</p>` +
+      `<p>${words(15, "c")}</p><p>${words(490, "d")}</p>`;
     assert.equal(countWords(html), 550);
-    assert.equal(buildPreviewHtml(html), `<p>${words(100, "a")}</p><p>${words(45, "b")}</p>`);
-  });
-
-  it("a 499-word article stays under 25%, a 500-word one gets 150", () => {
-    const blocks = (total: number) =>
-      `<p>${words(120, "a")}</p><p>${words(30, "b")}</p><p>${words(total - 150, "c")}</p>`;
-    // 499 words: the limit is 124, so the first block (120) fits and the
-    // second would make 150. 500 words: the limit is 150, so both fit.
-    assert.equal(buildPreviewHtml(blocks(499)), `<p>${words(120, "a")}</p>`);
-    assert.equal(buildPreviewHtml(blocks(500)), `<p>${words(120, "a")}</p><p>${words(30, "b")}</p>`);
+    assert.equal(buildPreviewHtml(html), `<p>${words(30, "a")}</p><p>${words(15, "b")}</p>`);
   });
 
   it("works the same for a Nepali article", () => {
-    // 10 paragraphs of 10 six-word sentences: 600 words, so the limit is 150.
-    // Two paragraphs (120 words) fit; a third would make 180.
-    const html = Array.from({ length: 10 }, () => nepaliParagraph(10)).join("");
-    assert.equal(countWords(html), 600);
+    // 10 paragraphs of 4 six-word sentences: 240 words, so the limit is 50.
+    // Two paragraphs (48 words) fit; a third would make 72.
+    const html = Array.from({ length: 10 }, () => nepaliParagraph(4)).join("");
+    assert.equal(countWords(html), 240);
     const preview = buildPreviewHtml(html);
-    assert.equal(preview, nepaliParagraph(10).repeat(2));
-    assert.equal(countWords(preview), 120);
+    assert.equal(preview, nepaliParagraph(4).repeat(2));
+    assert.equal(countWords(preview), 48);
   });
 
   it("cuts an over-long Nepali first block to the limit", () => {
-    // One paragraph of 102 words: the limit is 25, so the block is cut to its
-    // first 25 words (four sentences, then the first word of the fifth).
+    // One paragraph of 102 words: the limit is 50, so the block is cut to its
+    // first 50 words (eight sentences, then the first two words of the ninth).
     const html = nepaliParagraph(17);
     assert.equal(countWords(html), 102);
     const preview = buildPreviewHtml(html);
-    assert.equal(countWords(preview), 25);
+    assert.equal(countWords(preview), 50);
     assert.ok(preview.startsWith("<p>नेपाल एक सुन्दर हिमाली देश हो । नेपाल"));
     assert.ok(preview.endsWith("…</p>"));
   });
 
-  it("takes whole blocks up to 150 words", () => {
-    const html = `<p>${words(100)}</p><p>${words(40)}</p><p>${words(40)}</p>${`<p>${words(100)}</p>`.repeat(10)}`;
-    assert.equal(buildPreviewHtml(html), `<p>${words(100)}</p><p>${words(40)}</p>`);
+  it("takes whole blocks up to 50 words", () => {
+    const html = `<p>${words(30)}</p><p>${words(15)}</p><p>${words(15)}</p>${`<p>${words(100)}</p>`.repeat(10)}`;
+    assert.equal(buildPreviewHtml(html), `<p>${words(30)}</p><p>${words(15)}</p>`);
   });
 
-  it("never shows more than 25% of a short article", () => {
-    const html = `<p>${words(20)}</p><p>${words(20)}</p><p>${words(60)}</p>`;
-    // 100 words: the limit is 25, so only the first paragraph fits.
-    const preview = buildPreviewHtml(html);
-    assert.equal(preview, `<p>${words(20)}</p>`);
-    assert.ok(countWords(preview) <= 25);
+  it("shows a short article whole when it is 50 words or fewer", () => {
+    const html = `<p>${words(20)}</p><p>${words(20)}</p>`;
+    assert.equal(buildPreviewHtml(html), html);
   });
 
   it("cuts an over-long first block to plain text inside a <p>", () => {
     const html = `<p><em>${words(400, "a")}</em></p><p>${words(400, "b")}</p>`;
     const preview = buildPreviewHtml(html);
-    assert.equal(preview, `<p>${words(150, "a")}…</p>`);
+    assert.equal(preview, `<p>${words(50, "a")}…</p>`);
   });
 
   it("escapes text it re-wraps", () => {
@@ -165,8 +146,7 @@ describe("buildPreviewHtml", () => {
     assert.equal(preview, `<p>${words(30)}</p><p>${words(30)}</p>`);
   });
 
-  it("returns nothing for an article too short to preview", () => {
-    assert.equal(buildPreviewHtml("<p>one two three</p>"), "");
+  it("returns nothing for an empty article", () => {
     assert.equal(buildPreviewHtml(""), "");
   });
 });

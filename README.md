@@ -174,7 +174,7 @@ Behind `FEATURE_FLAG_READER_LOGIN`. The blog stays open to everyone. A post the 
 
 **What public responses contain for a locked post** (`src/utils/locked-content.ts`):
 
-- `GET /posts/:slug` and a short post's `GET /posts/:slug/chapters`: `content` is a preview of whole top-level blocks, with file links left out. An article of fewer than 500 words gets at most 25% of its words (rounded down); 500 words or more gets at most 150. Words are counted in the visible text only, in any script (English and Nepali alike), and the preview never goes over the limit. `locked: true`.
+- `GET /posts/:slug` and a short post's `GET /posts/:slug/chapters`: `content` is a preview of whole top-level blocks, with file links left out. It shows at most 50 words, whatever the article's length. Words are counted in the visible text only, in any script (English and Nepali alike), and the preview never goes over the limit. `locked: true`.
 - A post with chapters: the contents page and the first chapter are free. Every other chapter returns its title and excerpt with `html: ""` and `locked: true`.
 - `pdfUrl` and `pdfLabel` are `null` on every public response for a locked post: detail, chapters, lists, search and featured.
 - Admin endpoints and draft preview links return everything.

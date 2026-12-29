@@ -13,7 +13,10 @@ import { newsletterPaths } from "./paths/newsletter.paths";
 import { noticePaths } from "./paths/notice.paths";
 import { postPaths } from "./paths/post.paths";
 import { readerPaths } from "./paths/reader.paths";
-import { adminReaderPaths, adminReaderSchemas } from "./paths/admin-reader.paths";
+import {
+  adminReaderPaths,
+  adminReaderSchemas,
+} from "./paths/admin-reader.paths";
 import { tagPaths } from "./paths/tag.paths";
 import { authSchemas } from "./schemas/auth.schema";
 import { categorySchemas } from "./schemas/category.schema";
@@ -97,7 +100,9 @@ const swaggerDefinition: swaggerJSDoc.OAS3Definition = {
     ...mediaPaths,
     ...newsletterPaths,
     ...noticePaths,
-    ...(env.FEATURE_FLAG_READER_LOGIN ? { ...readerPaths, ...adminReaderPaths } : {}),
+    ...(env.FEATURE_FLAG_READER_LOGIN
+      ? { ...readerPaths, ...adminReaderPaths }
+      : {}),
   },
   components: {
     securitySchemes,
@@ -117,7 +122,11 @@ const swaggerDefinition: swaggerJSDoc.OAS3Definition = {
         required: ["name", "email"],
         properties: {
           name: { type: "string", example: "Asha Reader" },
-          email: { type: "string", format: "email", example: "asha@example.com" },
+          email: {
+            type: "string",
+            format: "email",
+            example: "asha@example.com",
+          },
         },
       },
     },
@@ -143,7 +152,11 @@ export function isSwaggerEnabled(): boolean {
   );
 }
 
-const removeSwaggerContentSecurityPolicy: RequestHandler = (_req, res, next) => {
+const removeSwaggerContentSecurityPolicy: RequestHandler = (
+  _req,
+  res,
+  next,
+) => {
   res.removeHeader("Content-Security-Policy");
   next();
 };
