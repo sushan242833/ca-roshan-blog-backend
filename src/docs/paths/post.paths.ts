@@ -620,7 +620,7 @@ export const postPaths: PathCollection = {
         "Posts"
       ],
       "summary": "Count a reader view",
-      "description": "Adds one view to a published, non-deleted post with a single UPDATE that never changes updatedAt. Sent by the public site once per visit. Public, but the Origin header must equal the frontend URL. Requests from crawler user agents (bot, crawl, spider, slurp, headless, lighthouse) and requests over 100 per hour per IP per post return 204 without counting. No request body.",
+      "description": "Records one view. Views are kept in memory and saved in one UPDATE at most once an hour and on shutdown (never changing updatedAt); only published, non-deleted posts are counted then, so the response is always 204. Sent by the public site once per visit. Public, but the Origin header must equal the frontend URL. Requests without a User-Agent, from crawlers, link previewers or scripts (bot, crawl, spider, slurp, headless, lighthouse, preview, facebookexternalhit, embedly, whatsapp, telegram, discord, slack, curl, wget, python-requests, axios, node-fetch, go-http, okhttp, java/), and requests over 100 per hour per IP per post are not counted. No request body.",
       "security": [],
       "parameters": [
         {
@@ -629,13 +629,10 @@ export const postPaths: PathCollection = {
       ],
       "responses": {
         "204": {
-          "description": "Accepted. The view was counted, or skipped as a crawler or over the limit."
+          "description": "Accepted. The view was buffered, or skipped as a crawler or over the limit. Views of unknown, draft, archived or trashed posts are dropped when the buffer is saved."
         },
         "403": {
           "description": "The Origin header is missing or is not the frontend URL. Body: { \"success\": false }."
-        },
-        "404": {
-          "$ref": "#/components/responses/NotFoundError"
         }
       }
     }

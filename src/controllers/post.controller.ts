@@ -3,6 +3,7 @@ import { UnauthorizedError, ValidationError } from "@errors/http-error";
 import { PostStatus } from "@models/post.model";
 import postService from "@services/post.service";
 import newsletterService from "@services/newsletter.service";
+import { addView } from "@services/view-buffer";
 import { AuthenticatedAdmin } from "@app-types/authenticated-admin";
 import {
   CreatePostRequest,
@@ -313,23 +314,24 @@ export async function getBySlug(
   }
 }
 
-// Crawlers, link previewers and headless browsers are not readers. Matched on
-// the User-Agent; a client that lies about it is bounded by viewLimiter.
-const CRAWLER_USER_AGENT = /bot|crawl|spider|slurp|headless|lighthouse/i;
+// Crawlers, link previewers, scripts and headless browsers are not readers.
+// Matched on the User-Agent; a client that lies about it is bounded by
+// viewLimiter. A request without a User-Agent is not counted either.
+const CRAWLER_USER_AGENT =
+  /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|embedly|whatsapp|telegram|discord|slack|curl|wget|python-requests|axios|node-fetch|go-http|okhttp|java\//i;
 
-export async function recordView(
+// No database call: the view is buffered and saved within the hour
+// (services/view-buffer.ts). The slug is checked only then, so the answer is
+// always 204; drafts, trashed posts and unknown slugs are simply not counted.
+export function recordView(
   req: Request<SlugRequestParams, unknown, EmptyRequestBody>,
   res: Response,
-  next: NextFunction,
 ) {
-  try {
-    if (!CRAWLER_USER_AGENT.test(req.get("user-agent") ?? "")) {
-      await postService.recordView(req.params.slug);
-    }
-    return res.status(204).end();
-  } catch (err) {
-    return next(err);
+  const userAgent = req.get("user-agent") ?? "";
+  if (userAgent && !CRAWLER_USER_AGENT.test(userAgent)) {
+    addView(req.params.slug);
   }
+  return res.status(204).end();
 }
 
 export async function adminList(

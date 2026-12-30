@@ -3,6 +3,11 @@ import app from "./app";
 import sequelize from "@config/config";
 import { env } from "@config/env";
 import { registerModels } from "@models/index";
+import {
+  flushViews,
+  startViewFlushTimer,
+  stopViewFlushTimer,
+} from "@services/view-buffer";
 import http from "http";
 
 const MAX_LISTEN_RETRIES = 6;
@@ -52,9 +57,13 @@ const startServer = async () => {
       process.exit(1);
     }
 
+    startViewFlushTimer();
+
     const shutdown = async (signal: string) => {
       console.log(`Received ${signal}, shutting down gracefully...`);
       try {
+        stopViewFlushTimer();
+        await flushViews(); // save buffered views before the pool closes
         await sequelize.close();
         server?.close(() => {
           console.log("HTTP server closed");

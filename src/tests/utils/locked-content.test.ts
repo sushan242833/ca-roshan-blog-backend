@@ -136,14 +136,16 @@ describe("buildPreviewHtml", () => {
   });
 
   it("leaves out file links", () => {
+    // 20 + 20 words fit in the 50-word limit; the file link between them is
+    // skipped, not counted, and does not end the preview.
     const html =
-      `<p>${words(30)}</p>` +
+      `<p>${words(20)}</p>` +
       '<p class="pdf-link-block"><a href="/files/v1/guide.pdf">Guide</a></p>' +
-      `<p>${words(30)}</p>` +
+      `<p>${words(20)}</p>` +
       `<p>${words(500)}</p>`;
     const preview = buildPreviewHtml(html);
     assert.ok(!preview.includes("guide.pdf"));
-    assert.equal(preview, `<p>${words(30)}</p><p>${words(30)}</p>`);
+    assert.equal(preview, `<p>${words(20)}</p><p>${words(20)}</p>`);
   });
 
   it("returns nothing for an empty article", () => {

@@ -664,7 +664,8 @@ export class PostService {
     if (!post) throw new NotFoundError("Post not found.");
 
     // No view is counted here: public pages are ISR-cached, so this runs on a
-    // cache refresh, not per reader. Readers are counted by recordView().
+    // cache refresh, not per reader. Readers are counted by POST /:slug/view
+    // (services/view-buffer.ts).
     // A "Requires login" post comes back as its preview (locked-content.ts).
     return toPublicPostDetailResponse(post);
   }
@@ -679,12 +680,6 @@ export class PostService {
     const post = await this.repository.findPublishedBySlug(slug);
     if (!post) throw new NotFoundError("Post not found.");
     return { post, response: toPostDetailResponse(post) };
-  }
-
-  // Counts one reader of a published, non-deleted post (POST /:slug/view).
-  async recordView(slug: string): Promise<void> {
-    const counted = await this.repository.incrementViewCountBySlug(slug);
-    if (!counted) throw new NotFoundError("Post not found.");
   }
 
   async getDashboardStats(): Promise<{

@@ -144,10 +144,11 @@ Full request/response schemas are served by Swagger at `/api/docs` (enabled in d
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| `POST` | `/api/v1/posts/:slug/view` | Public, Origin-checked | Adds one view to a published, non-deleted post and returns `204` with no body. `404` for an unknown, draft, archived or trashed post. `403` when the `Origin` header is not `FRONTEND_URL`. |
+| `POST` | `/api/v1/posts/:slug/view` | Public, Origin-checked | Records one view and returns `204` with no body, whatever the slug. `403` when the `Origin` header is not `FRONTEND_URL`. |
 
-- The count is a single `UPDATE ... SET view_count = view_count + 1` with Sequelize's `silent: true`, so `updated_at` (shown as "Last Updated", the sitemap `lastmod` and the structured data `dateModified`) never changes because of a view.
-- Crawler user agents (`bot`, `crawl`, `spider`, `slurp`, `headless`, `lighthouse`) get `204` without counting.
+- Views are buffered in memory (`src/services/view-buffer.ts`) and saved in one raw `UPDATE ... FROM unnest(...)` at most once an hour and on `SIGTERM`, so readers do not wake the database one by one (Neon sleeps only after 5 idle minutes). An hour with no views writes nothing. Only published, non-deleted posts are counted when the buffer is saved; unknown, draft, archived and trashed slugs are dropped. The `UPDATE` does not set `updated_at` (shown as "Last Updated", the sitemap `lastmod` and the structured data `dateModified`), so a view never changes it.
+- **What can be lost:** views since the last successful save, at most about an hour's worth, when the process dies without `SIGTERM` (out of memory, a crash, a forced kill) or the final save at shutdown fails. A failed hourly save keeps the counts and retries. While the service runs, `viewCount` can be up to an hour behind.
+- Requests without a `User-Agent`, and crawler, link-preview and script user agents (`bot`, `crawl`, `spider`, `slurp`, `headless`, `lighthouse`, `preview`, `facebookexternalhit`, `embedly`, `whatsapp`, `telegram`, `discord`, `slack`, `curl`, `wget`, `python-requests`, `axios`, `node-fetch`, `go-http`, `okhttp`, `java/`) get `204` without counting.
 - `viewLimiter` in `src/middleware/rate-limit.ts` allows 100 views per hour per IP per post (IPv6 grouped by subnet via `ipKeyGenerator`). Over the limit the response is still `204`, but nothing is counted. The limit is in memory, per instance, like the other limiters.
 - The route is listed in `PUBLIC_ROUTES` in `src/tests/auth/authorization-matrix.test.ts`.
 

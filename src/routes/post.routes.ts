@@ -140,7 +140,8 @@ router.get<SlugRequestParams & { chapterId: string }, unknown, EmptyRequestBody>
 
 // Counts one reader. Public by design (readers have no account), so it is
 // guarded instead by the Origin check, a per-IP-per-post limit and a crawler
-// filter in the controller. Always 204 when the post exists, counted or not.
+// filter in the controller. Always 204: views are buffered and saved within
+// the hour, and only published posts are counted then.
 router.post<SlugRequestParams, unknown, EmptyRequestBody>(
   "/:slug/view",
   requireFrontendOrigin,

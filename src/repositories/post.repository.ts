@@ -787,22 +787,6 @@ export class PostRepository {
     });
   }
 
-  // One UPDATE that is both the existence check and the count: only a
-  // published, non-deleted post matches (Post is paranoid, so update() adds
-  // deleted_at IS NULL). `silent` keeps updated_at untouched, because a read
-  // is not an edit: updated_at feeds "Last Updated", the sitemap lastmod and
-  // the structured data dateModified. Returns whether a row was counted.
-  async incrementViewCountBySlug(slug: string): Promise<boolean> {
-    const [affected] = await Post.update(
-      { viewCount: sequelize.literal("view_count + 1") },
-      {
-        where: { slug, status: PostStatus.PUBLISHED },
-        silent: true,
-      },
-    );
-    return affected > 0;
-  }
-
   async replaceCategories(
     postId: string,
     categoryIds: string[],
