@@ -161,13 +161,24 @@ const healthHandler = (
 app.get("/health", healthHandler);
 app.get("/api/v1/health", healthHandler);
 
-// Liveness (above) answers "is the process up" and is what a platform health
-// check should poll, because restarting the container cannot fix a database
-// outage. Readiness (below) additionally proves the database is reachable and
-// is what uptime monitoring and alerting should watch.
+// Liveness (above) answers "is the process up". It never touches the
+// database, so it is the route for platform health checks, keep-warm pings
+// and uptime monitors. Readiness (below) additionally proves the database is
+// reachable; use it only for an occasional manual check, never on a schedule.
+// The database (Neon) sleeps only after 5 minutes with no query, so anything
+// polling a route that queries it keeps it awake and uses compute hours.
+//
+// A success is reused for an hour, so even a monitor polling this route
+// wakes the database at most once an hour. A failure is never cached.
+const READINESS_CACHE_MS = 60 * 60 * 1000;
+let lastReadyAt = 0;
+
 const readinessHandler = async (_req: Request, res: Response) => {
   try {
-    await sequelize.authenticate();
+    if (Date.now() - lastReadyAt >= READINESS_CACHE_MS) {
+      await sequelize.authenticate();
+      lastReadyAt = Date.now();
+    }
     return res.json({
       success: true,
       message: "Ready",
